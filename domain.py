@@ -7,7 +7,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-DATA = Path(__file__).parent / "twiggy_genie_v1"
+DATA = Path(__file__).parent / "data"
 
 
 def load(name):

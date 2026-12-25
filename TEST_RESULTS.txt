@@ -191,7 +191,7 @@ test_placing_orders_only_the_named_cart (test_features.Carts.test_placing_orders
 test_stated_limit_stays_with_its_cart_after_reload (test_features.Carts.test_stated_limit_stays_with_its_cart_after_reload) ... ok
 test_words_that_must_not_act_on_a_cart (test_features.Carts.test_words_that_must_not_act_on_a_cart) ... ok
 test_yes_never_moves_to_another_cart (test_features.Carts.test_yes_never_moves_to_another_cart) ... ok
-test_a_v7_database_is_upgraded (test_features.Isolation.test_a_v7_database_is_upgraded) ... ok
+test_an_older_database_is_upgraded (test_features.Isolation.test_an_older_database_is_upgraded) ... ok
 test_all_new_routes_need_a_login (test_features.Isolation.test_all_new_routes_need_a_login) ... ok
 test_everything_belongs_to_one_user (test_features.Isolation.test_everything_belongs_to_one_user) ... ok
 test_contract_is_unchanged (test_features.Mcp.test_contract_is_unchanged) ... ok

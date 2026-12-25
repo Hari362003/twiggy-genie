@@ -40,7 +40,7 @@ def init():
   CREATE TABLE IF NOT EXISTS people(uid INTEGER REFERENCES users,name TEXT COLLATE NOCASE,diet TEXT NOT NULL,allergens TEXT NOT NULL,PRIMARY KEY(uid,name));
   CREATE TABLE IF NOT EXISTS places(uid INTEGER REFERENCES users,label TEXT COLLATE NOCASE,city TEXT NOT NULL,address TEXT NOT NULL,lat REAL,lng REAL,PRIMARY KEY(uid,label));
   """)
-        # A database from V7 or earlier kept a single cart on the user row.
+        # An older database kept a single cart on the user row.
         columns = {r["name"] for r in db.execute("PRAGMA table_info(users)")}
         if "active" not in columns:
             db.execute("ALTER TABLE users ADD COLUMN active INTEGER DEFAULT 1")

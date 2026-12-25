@@ -409,7 +409,7 @@ class Isolation(Base):
                 r = c.request(method, "/api/" + path, json={})
                 self.assertEqual(r.status_code, 401, path)
 
-    def test_a_v7_database_is_upgraded(self):
+    def test_an_older_database_is_upgraded(self):
         with tempfile.TemporaryDirectory() as folder:
             path = str(Path(folder) / "old.db")
             with closing(sqlite3.connect(path)) as db:

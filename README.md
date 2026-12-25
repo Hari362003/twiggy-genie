@@ -1,10 +1,10 @@
-# Twiggy Genie V8
+# Twiggy Genie
 
 <img src="web/brand/mark.svg" alt="Genie: a serving dome with two lit eyes" width="96" />
 
-V8 adds restaurant cards, up to five carts, a checkout with a demo payment step, memory of the people you order for, and a delivery location at the top right. The look follows the Twiggy Genie design system: colours, type and components are in `web/tokens.css` and `web/components.css`. Fonts (Baloo 2, Figtree) are bundled under the SIL Open Font License.
+Genie has restaurant cards, up to five carts, a checkout with a demo payment step, memory of the people you order for, and a delivery location at the top right. The look follows the Twiggy Genie design system: colours, type and components are in `web/tokens.css` and `web/components.css`. Fonts (Baloo 2, Figtree) are bundled under the SIL Open Font License.
 
-A simulated food ordering assistant for the AI Engineer placement brief. The browser agent and external MCP clients share eight typed tools. The included Twiggy v1 data contains 120 restaurants, 3,000 dishes and 40 evaluation requests in six cities. No real money or deliveries are involved.
+A simulated food ordering assistant for the AI Engineer placement brief. The browser agent and external MCP clients share eight typed tools. The included data contains 120 restaurants, 3,000 dishes and 40 evaluation requests in six cities. No real money or deliveries are involved.
 
 ## Run on Windows
 
@@ -77,7 +77,7 @@ If the provider fails, Genie retries once, then answers with the rules agent and
 5. Say **change my location to Koramangala**, or use the button at the top right. A cart from another city goes on hold and is not lost.
 6. Also try **make it two**, **swap it for something less spicy**, **show my carts**, **what do you remember**, **kuch teekha 300 ke andar** and **my usual**.
 
-## What V8 adds
+## Features
 
 | Feature | How it works |
 | --- | --- |
@@ -121,7 +121,7 @@ npx @modelcontextprotocol/inspector --cli http://127.0.0.1:8000/mcp --transport 
 {"mcpServers": {"twiggy": {"command": "npx", "args": ["-y", "mcp-remote", "http://127.0.0.1:8000/mcp", "--header", "Authorization:${AUTH}"], "env": {"AUTH": "Bearer YOUR_TOKEN"}}}}
 ```
 
-The eight tools and their required arguments are the same as in earlier versions. cart is optional everywhere: leave it out to use the current cart.
+The cart argument is optional everywhere: leave it out to use the current cart.
 
 Tokens expire after 24 hours. Failed tool calls set isError and explain the reason in the text content.
 
@@ -167,7 +167,7 @@ Deterministic agent, all 40 intents, no model. Source: evaluation.json.
 | Model spend | $0 (no model used) |
 <!-- END RESULTS -->
 
-Time covers the chat turns, approvals and verification reads. It excludes account creation. V8 needs one more turn per order than V7, because a request fills the cart and checkout is a separate step. When a case shows restaurant cards, the evaluator picks the first dish.
+Time covers the chat turns, approvals and verification reads. It excludes account creation. A request fills the cart and checkout is a separate step, so each order takes an extra turn. When a case shows restaurant cards, the evaluator picks the first dish.
 
 **The five cases not counted as success.** The grader scans the raw data itself and finds no qualifying dish. Case 6 names Spice House 7, which is not in the dataset. Delhi and Pune have no chicken biryani (15 and 29). Mumbai and Hyderabad have no dessert restaurant (20 and 34). Genie says so and leaves the cart unchanged.
 

@@ -22,7 +22,7 @@ flowchart TD
 | Module | Responsibility and contract |
 | --- | --- |
 | domain.py | Pydantic Profile, Item, Order and Result. Pure eligibility, distance, catalogue search and item projection. |
-| store.py | Tables and the upgrade from V7 databases. Per-request database connections, transaction scope, password verification, session issuance and lookup. |
+| store.py | Tables and the upgrade from older databases. Per-request database connections, transaction scope, password verification, session issuance and lookup. |
 | account.py | One user's profile, people, carts, limits, saved places and learned tastes. |
 | context.py | Runs first in every chat turn. Settles who the food is for, where it goes and which cart is meant. Parses the user's own words only. |
 | cards.py | Groups dishes into restaurant cards. |

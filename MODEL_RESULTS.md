@@ -1,6 +1,6 @@
 # Real inference and baseline results
 
-> Measured on V2, before the parser, budget and evaluator changes that followed. The model runs were not repeated, and the Rules column is the V2 baseline. See README.md for current rules results.
+> Measured on an early build, before the parser, budget and evaluator changes that followed. The model runs were not repeated, and the Rules column is that build's baseline. See README.md for current rules results.
 
 Genie ran Qwen2.5-0.5B-Instruct, Q4_K_M, through llama.cpp build 13368 on CPU. The alias was qwen-local. Inference used a single 8,192-token slot, five CPU threads, Jinja chat formatting and temperature zero. Some tests ran concurrently on the same host. Timings are indicative and include local server overhead. Model weights are excluded from this archive.
 
