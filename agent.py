@@ -35,6 +35,7 @@ class Turn(BaseModel):
     text: str = Field(min_length=1, max_length=800)
     confirmation_id: str = ""
     previous: str = Field(default="", max_length=800)
+    look: bool = False  # The user asked for ideas only. It can restrict, never permit.
     patient: bool = False  # Evaluation: wait for quota and never use the backup.
     pending: rules.Pending | None = None
     payment: Payment = "cod"
@@ -93,13 +94,14 @@ async def respond(talk, name, usage, session):
         if answer:
             return answer
         name = None if name not in ("track", "cart") else name
+    reading = asking or turn.look
     settings = planner.config()
     if name in ("yes", "soft") and settings and turn.context:
         # Without a ticket or an offer, "yes" answers the model's last question.
         if not turn.confirmation_id and not turn.offers:
             if not (await call("view_cart")).items:
                 name = None
-    if not name and not asking and talk.now.clarify and nlu.paying(turn.text):
+    if not name and not reading and talk.now.clarify and nlu.paying(turn.text):
         name, turn.payment = "pay", nlu.paying(turn.text)
     if name:
         return await talk.command(name)
@@ -111,7 +113,7 @@ async def respond(talk, name, usage, session):
                 text="I can help with food orders. Which dish or cuisine would you like?"
             )
         )
-    reply = None if asking else await talk.gate()
+    reply = None if reading else await talk.gate()
     if reply:
         return reply
     if not settings:
@@ -120,7 +122,7 @@ async def respond(talk, name, usage, session):
     # Clear edits such as "make it two" need no model. Anything else goes to it.
     cart = await call("view_cart") if talk.account.holding() else Result()
     home = cart.items[0].restaurant_id if cart.items else ""
-    if not asking:
+    if not reading:
         if talk.statement(text, cart):
             return await talk.noted(cart)
         if re.fullmatch(nlu.NO_LIMIT, text):
@@ -130,6 +132,12 @@ async def respond(talk, name, usage, session):
             return edited
         if home and re.search(r"\b(?:remove|delete|drop)", text):
             return rules.Reply(text=rules.WHICH + " Your cart is unchanged.")
+        if not cart.items and not turn.context and rules.EDITS.match(text):
+            return rules.Reply(text=rules.NOTHING)
+        # Nothing to search for, so ask. After a question of ours the model reads the answer.
+        asked = turn.context and turn.context[-1].answer.rstrip().endswith("?")
+        if nlu.vague(text) and not asked:
+            return rules.Reply(text=rules.UNCLEAR, suggest=rules.STARTERS)
     if nlu.browsing(text) and talk.now.restaurant_name and not talk.now.query:
         return await talk.browse(text)  # A menu needs no judgement.
     tools = (await session.list_tools()).tools
@@ -146,16 +154,17 @@ async def respond(talk, name, usage, session):
         ):
             raise
         usage["fallback"] = str(e)
-        return await talk.reply()
+        return await talk.unaided(reading)
     if usage.get("unavailable"):
-        return await talk.reply()
+        return await talk.unaided(reading, tried=True)
     if usage.get("changed"):
         return await talk.added(result, cart)
     if result and result.confirmation_id:
         # The model may ask for a preview, but the stated limits still decide.
         return await talk.show()
-    if result and result.items and nlu.browsing(turn.text) and not text:
-        return talk.present(result.items, "Here is what I found.", first=home)
+    if usage.get("found") and not text:
+        head = "I couldn't find exactly that." if usage.get("strayed") else ""
+        return talk.present(result.items, head or "Here is what I found.", first=home)
     return rules.Reply(text=text, result=result)
 
 

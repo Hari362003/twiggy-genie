@@ -46,6 +46,10 @@ UNVERIFIABLE = "I cannot verify a {}-free dish from the menu data, so I won't gu
 FIX = " Remove it, make it smaller, ask for a swap, or tell me a new limit."
 UNCHANGED = "Okay. I haven't changed or ordered anything."
 WHICH = "Which dish should I change?"
+UNCLEAR = "Which dish or cuisine would you like?"
+STARTERS = ["Surprise me", "Show me what's open", "My usual"]
+NOTHING = "Your cart is empty. Which dish would you like?"
+EDITS = re.compile(r"(?:make (?:it|that)|remove|swap|replace)\b")
 ORDINALS = {"first": 0, "1st": 0, "pehla": 0, "second": 1, "2nd": 1, "dusra": 1, "third": 2, "3rd": 2, "fourth": 3, "4th": 3, "fifth": 4, "5th": 4}  # fmt: skip
 
 
@@ -628,10 +632,7 @@ class Conversation:
         plans = [merge(x, self.prior) for x in plans]
         plan = plans[0]
         if plan.clarify and not plan.surprise:
-            return Reply(
-                text="Which dish or cuisine would you like?",
-                suggest=["Surprise me", "Show me what's open", "My usual"],
-            )
+            return Reply(text=UNCLEAR, suggest=STARTERS)
         if max(x.quantity for x in plans) > 99:
             return Reply(text="I can do up to 99 portions of a dish. How many would you like?")  # fmt: skip
         if plan.restaurant_name and not plan.query and not plan.surprise:
@@ -771,6 +772,20 @@ class Conversation:
         if chosen:
             return await self.take(chosen)
 
+    async def unaided(self, reading, tried=False):
+        """Finish a turn the model could not. A turn that only looks can never add a dish."""
+        if not reading:
+            reply = await self.reply()
+        elif self.now.clarify and not tried:
+            return Reply(text=UNCLEAR, suggest=STARTERS)
+        else:
+            reply = await self.browse(nlu.clean(self.turn.text).rstrip(".!"))
+        if tried and self.now.clarify:  # We looked for something the parser does not know.
+            lead = "I couldn't find exactly that on the menus here."
+            reply.text = lead + " " + reply.text
+            reply.lead = reply.lead and lead + " " + reply.lead
+        return reply
+
     async def reply(self):
         t = nlu.clean(self.turn.text).rstrip(".!")
         plan = extract(t)
@@ -779,6 +794,12 @@ class Conversation:
         if not self.fixed and re.match(r"(?:make (?:it|that)|remove|swap|replace|double)\b", t):  # fmt: skip
             self.account.refocus()
         cart = await self.call("view_cart")
+        if self.turn.look:
+            return (
+                Reply(text=UNCLEAR, suggest=STARTERS)
+                if plan.clarify
+                else await self.browse(t)
+            )
         if self.statement(t, cart):
             return await self.noted(cart)
         if re.fullmatch(nlu.NO_LIMIT, t):
@@ -787,8 +808,8 @@ class Conversation:
             edited = await self.edit(t, cart)
             if edited:
                 return edited
-        elif re.match(r"(?:make (?:it|that)|remove|swap|replace)\b", t):
-            return Reply(text="Your cart is empty. Which dish would you like?")
+        elif EDITS.match(t):
+            return Reply(text=NOTHING)
         if cart.items and re.search(r"\b(?:remove|delete|drop)", t):
             return Reply(text=WHICH + " Your cart is unchanged.")
         if nlu.browsing(t):

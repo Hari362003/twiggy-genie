@@ -117,7 +117,7 @@ class Loop(unittest.IsolatedAsyncioTestCase):
 
     async def test_unauthorized_tools(self):
         for name in ["place_order", "cancel_order", "unknown_tool"]:
-            event, trace = await self.run_turn("order food", choose(name))
+            event, trace = await self.run_turn("order my dinner of choice", choose(name))
             self.assertFalse(trace)
             self.assertIn("error", event["usage"])
 
@@ -255,7 +255,7 @@ class Loop(unittest.IsolatedAsyncioTestCase):
 
     async def test_retry_empty_search(self):
         result, trace = await self.run_turn(
-            "please find dosa",
+            "please find comfort food",
             choose("search_restaurants", query="unavailable"),
             choose("search_restaurants", query="dosa"),
         )
@@ -291,7 +291,7 @@ class Loop(unittest.IsolatedAsyncioTestCase):
 
     async def test_malformed_response(self):
         event, trace = await self.run_turn(
-            "order food",
+            "order comfort food",
             {
                 "tool_calls": [
                     {
@@ -350,13 +350,102 @@ class Loop(unittest.IsolatedAsyncioTestCase):
         self.assertIn("error", event["usage"])
         self.assertFalse(tool(self.c, "view_cart")["items"])
 
+    async def test_fruitless_searches_stop_early(self):
+        event, trace = await self.run_turn(
+            "order comfort food",
+            *[choose("search_restaurants", query=f"absent{n}") for n in range(3)],
+        )
+        self.assertEqual(trace.count("search_restaurants"), 3)
+        self.assertNotIn("error", event["usage"])
+        self.assertIn("couldn't find", event["message"])
+        self.assertFalse(tool(self.c, "view_cart")["items"])
+
     async def test_max_steps(self):
         event, trace = await self.run_turn(
-            "order",
-            *[choose("search_restaurants", query=f"absent{n}") for n in range(6)],
+            "order comfort food",
+            *[choose("get_menu", restaurant_id=f"R00{n}") for n in range(1, 7)],
         )
         self.assertEqual(len(trace), 6)
         self.assertIn("limit", event["usage"]["error"])
+
+    async def test_vague_request_asks_without_the_model(self):
+        for text in ["something tasty", "I'm hungry", "order food", "make it two"]:
+            event, trace = await self.run_turn(text)
+            self.assertIn("?", event["message"], text)
+            self.assertNotIn("search_restaurants", trace)
+        self.assertFalse(self.requests)
+
+    async def test_results_without_a_choice_become_cards(self):
+        event, _ = await self.run_turn(
+            "get me a mild lunch",
+            choose("search_restaurants", max_spice=2),
+            {"content": "I found a few. Which one?"},
+        )
+        self.assertTrue(event["cards"])
+        self.assertTrue(event["offers"])
+        self.assertFalse(tool(self.c, "view_cart")["items"])
+
+    async def test_browsing_keeps_the_named_cuisine(self):
+        """The model searched for something else, and the user's own word still decides."""
+        event, _ = await self.run_turn(
+            "a dessert under 250", choose("search_restaurants", query="puri")
+        )
+        self.assertTrue(event["cards"])
+        self.assertEqual({c["cuisine"] for c in event["cards"]}, {"Desserts"})
+
+    async def test_nothing_in_the_named_cuisine_is_said_plainly(self):
+        event, _ = await self.run_turn(
+            "seafood under 100", choose("search_restaurants", cuisine="Street Food")
+        )
+        self.assertIn("No match for Seafood", event["message"])
+        self.assertNotIn("error", event["usage"])
+        self.assertFalse(tool(self.c, "view_cart")["items"])
+
+    async def test_second_guess_is_offered_not_added(self):
+        event, trace = await self.run_turn(
+            "order pho",
+            choose("search_restaurants", query="pho"),
+            choose("search_restaurants", query="noodles"),
+        )
+        self.assertEqual(trace.count("search_restaurants"), 2)
+        self.assertIn("couldn't find exactly that", event["message"])
+        self.assertTrue(event["cards"])
+        self.assertFalse(tool(self.c, "view_cart")["items"])
+        note = json.loads(self.requests[1]["messages"][-1]["content"])["note"]
+        self.assertIn("noodles", note)
+
+    async def test_hands_off_turn_cannot_write(self):
+        text = "Don't put anything in my cart, just tell me what is good for a cold night"
+        event, trace = await self.run_turn(
+            text,
+            choose("search_restaurants", query="soup"),
+            choose("search_restaurants", query="biryani"),
+        )
+        self.assertTrue(event["cards"])
+        self.assertNotIn("add_to_cart", trace)
+        names = [t["function"]["name"] for t in self.requests[0]["tools"]]
+        self.assertNotIn("add_to_cart", names)
+        text = "don't add anything to my cart, I want a dosa"
+        event, trace = await self.run_turn(text, choose("add_to_cart", dish_id="D0001"))
+        self.assertIn("error", event["usage"])
+        self.assertFalse(tool(self.c, "view_cart")["items"])
+
+    async def test_backup_never_writes_for_a_question(self):
+        async def down(http, url, **kwargs):
+            return httpx.Response(400, request=httpx.Request("POST", url))
+
+        with (
+            patch.dict(os.environ, {"LLM_FALLBACK": "1"}),
+            patch.object(agent.httpx.AsyncClient, "post", new=down),
+        ):
+            for text in [
+                "should I order a dosa?",
+                "don't add anything to my cart, I want a dosa",
+            ]:
+                event, trace = await self.run_turn(text)
+                self.assertTrue(event["usage"]["fallback"], text)
+                self.assertNotIn("add_to_cart", trace, text)
+                self.assertFalse(tool(self.c, "view_cart")["items"], text)
 
     async def test_unreachable_provider(self):
         with patch.object(

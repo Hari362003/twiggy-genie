@@ -109,7 +109,7 @@ def eval_config():
     settings = agent.planner.config()
     host = urlsplit(settings[0]).hostname if settings else "rules"
     return {
-        "agent": "v8",  # Change this when agent behaviour changes.
+        "agent": "v8.1",  # Change this when agent behaviour changes.
         "provider": os.getenv("LLM_PROVIDER") or host,
         "model": settings[1] if settings else "",
         "compact": os.getenv("LLM_COMPACT") == "1",

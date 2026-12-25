@@ -35,6 +35,7 @@ class Setting:
             return reply
         said = nlu.intent(turn.text)
         if said not in ("no", "yes", "soft"):
+            turn.look = turn.look or nlu.looking(turn.text)
             wanted = nlu.affirmative(turn.text)
             if not wanted:
                 return rules.Reply(text=rules.UNCHANGED + " What would you like?")

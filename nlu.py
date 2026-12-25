@@ -335,6 +335,21 @@ def split_dishes(text):
     return "", [whole]
 
 
+# Words that ask for food without saying which.
+VAGUE = set(
+    "a an the some any something nice good great tasty yummy delicious best food meal dish eat order get "
+    "give me my i i'm im am want need would like to for please can could you have hungry starving craving "
+    "lunch dinner breakfast brunch snack today tonight now right really very so and hi hey hello genie "
+    "kuch khana accha acha achha bhook lagi hai mujhe chahiye do".split()
+)
+
+
+def vague(text):
+    """ "Something nice" or "I'm hungry": a request with nothing to search for."""
+    words = re.findall(r"[a-z0-9']+", clean(text))
+    return bool(words) and extract(text).clarify and set(words) <= VAGUE
+
+
 def full(pattern, t):
     return bool(re.fullmatch(pattern, re.sub(r"[.!,]+", " ", t).strip()))
 
@@ -447,6 +462,27 @@ def question(text):
     )
 
 
+HANDS_OFF = re.compile(
+    rf"\b{NOT}(?:\s+(?:you|please|want|to|even|just))*\s+(?:add|put|order|buy|place|include|get)(?:ing)?\s+"
+    r"(?:(?:anything|nothing|any food|stuff|things)(?: else)?(?: (?:in|into|to|on) (?:my|the) (?:cart|basket))?"
+    r"|(?:it |that |this |them )?(?:in|into|to|on) (?:my|the) (?:cart|basket))"
+    r"(?:\s+(?:yet|now|for now|right now|please|today))*\s*(?=$|[,.;:!?]|\b(?:but|just|and|only|i)\b)"
+)
+
+
+def looking(text):
+    """ "Don't put anything in my cart, just suggest something": the whole turn only looks.
+
+    A later "add idli" or "make it two" is a clear instruction, so it still counts.
+    """
+    t = clean(text)
+    m = HANDS_OFF.search(t)
+    rest = t[: m.start()] + " " + t[m.end() :] if m else ""
+    return bool(m) and not re.search(
+        rf"\b(?:{UNDO}|add|put|include|order|buy|make|double)\b", rest
+    )
+
+
 def only_ingredients(t):
     words = [w for w in re.findall(r"[a-z]+", t) if w not in {"any", "the", "me", "to", "it", "in", "and", "or", "extra"}]  # fmt: skip
     return bool(words) and all(
@@ -538,7 +574,7 @@ def choosing(text):
 def browsing(text):
     return choosing(text) or bool(
         re.match(
-            r"(?:please |can you |could you )?(?:show|find|list|suggest|browse|recommend|what|which|"
+            r"(?:please |just |can you |could you )*(?:tell me (?:what|which|some)|show|find|list|suggest|browse|recommend|what|which|"
             r"any|do you have|is there|are there|how much|options?|menu|kya|dikhao)\b",
             clean(text),
         )

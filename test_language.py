@@ -32,6 +32,26 @@ class Parser(unittest.TestCase):
         for k, v in want.items():
             self.assertEqual(getattr(plan, k), v, (text, k, plan))
 
+    def test_vague_and_hands_off(self):
+        for text in ["something nice", "I'm hungry", "order some food please", "kuch accha"]:
+            self.assertTrue(nlu.vague(text), text)
+        for text in ["surprise me", "something warm", "pho", "a light lunch", "nice dosa", "dinner under 300"]:  # fmt: skip
+            self.assertFalse(nlu.vague(text), text)
+        for text in [
+            "Don't put anything in my cart, just tell me what is good for a cold night",
+            "don't order anything yet, what is quick?",
+            "just suggest something spicy, don't add it to my cart",
+        ]:
+            self.assertTrue(nlu.looking(text), text)
+        for text in [
+            "don't add anything with nuts, I want a dosa",
+            "don't order anything yet, add idli to my cart",
+            "don't place the order yet, make it two",
+            "don't add dosa, I want idli",
+            "add a dosa",
+        ]:
+            self.assertFalse(nlu.looking(text), text)
+
     def test_price(self):
         for text, cap in {
             "kuch teekha 300 ke andar": 300,
