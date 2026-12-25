@@ -42,9 +42,10 @@ def status(row):
 
 def snapshot(p, cart):
     lines = []
-    for key, count in cart.lines.items():
-        check(p, dishes[key])
-        lines.append(item(dishes[key], p, count))
+    for key, count, friend in cart.servings():
+        eats = friend.eats(p) if friend else p
+        check(eats, dishes[key])
+        lines.append(item(dishes[key], eats, count, friend and friend.name))
     total = sum(i.quantity * i.price for i in lines)
     reasons = []
     if total > p.budget:
@@ -85,12 +86,22 @@ def revoke(db, uid):
     )
 
 
+def finish(db, uid, number, state, order_id=None):
+    """End a group order. Friends keep a read-only page that follows the order."""
+    db.execute(
+        "UPDATE groups SET state=?,order_id=? WHERE uid=? AND number=? AND state IN ('open','closed')",
+        (state, order_id, uid, number),
+    )
+
+
 def activate(db, uid, number):
     db.execute("UPDATE users SET active=? WHERE id=?", (number, uid))
 
 
 def home(cart):
     """The restaurant a cart belongs to."""
+    if cart.group:
+        return restaurants[cart.group.restaurant_id]
     key = next(iter(cart.lines), None)
     return restaurants[dishes[key]["restaurant_id"]] if key else None
 
@@ -102,17 +113,19 @@ def summaries(db, uid):
     found.setdefault(active, Cart(active))
     rows = []
     for number, cart in sorted(found.items()):
-        if not cart.lines and number != active:
+        if not cart.busy and number != active:
             continue
         p, r = eater(db, uid, cart), home(cart)
         row = CartSummary(
             number=number, active=number == active, people=cart.people,
-            quantity=sum(cart.lines.values()),
-            total=sum(dishes[k]["price"] * n for k, n in cart.lines.items()),
+            quantity=cart.count,
+            total=sum(dishes[k]["price"] * n for k, n, _ in cart.servings()),
         )  # fmt: skip
         if r:
             row.restaurant_id, row.restaurant, row.city = r["id"], r["name"], r["city"]
-            row.eta = max(item(dishes[k], p).eta for k in cart.lines)
+            row.eta = max(
+                (item(dishes[k], p).eta for k, _, _ in cart.servings()), default=0
+            )
             try:
                 snapshot(p, cart)
             except PolicyError as e:
@@ -123,7 +136,7 @@ def summaries(db, uid):
 
 def free_number(found):
     """The lowest cart number with nothing in it."""
-    used = {n for n, c in found.items() if c.lines}
+    used = {n for n, c in found.items() if c.busy}
     for n in range(1, MAX_CARTS + 1):
         if n not in used:
             return n
@@ -133,14 +146,18 @@ def free_number(found):
 def cart_for(uid, restaurant_id):
     """The cart a dish from this restaurant belongs in, for the people now being served."""
     with transaction() as db:
-        cart = user(db, uid)[2]
-        if not cart.lines or home(cart)["id"] == restaurant_id:
-            return cart.number
-        found = carts(db, uid)
-        for n, c in found.items():
-            if c.lines and home(c)["id"] == restaurant_id and c.people == cart.people:
-                return n
-        return free_number(found)
+        return number_for(db, uid, restaurant_id)
+
+
+def number_for(db, uid, restaurant_id):
+    cart = user(db, uid)[2]
+    if not cart.busy or home(cart)["id"] == restaurant_id:
+        return cart.number
+    found = carts(db, uid)
+    for n, c in found.items():
+        if c.busy and home(c)["id"] == restaurant_id and c.people == cart.people:
+            return n
+    return free_number(found)
 
 
 Qty = Annotated[int, Field(ge=1, le=99)]
@@ -154,7 +171,7 @@ def known_cart(db, uid, number):
     if number:
         active = db.execute("SELECT active FROM users WHERE id=?", (uid,)).fetchone()[0]
         cart = carts(db, uid).get(number)
-        if number != active and not (cart and cart.lines):
+        if number != active and not (cart and cart.busy):
             raise PolicyError(f"There is no cart {number}.")
 
 
@@ -174,13 +191,14 @@ def add_to_cart(
             known_cart(db, uid, cart)
         current = user(db, uid)[2]
         _, p, basket = user(db, uid, cart)
-        if not basket.lines and basket.number != current.number:
+        if not basket.busy and basket.number != current.number:
             # A new cart is for the same people, with the same limits, until told otherwise.
             basket = Cart(basket.number, people=current.people, limits=current.limits)
             p = eater(db, uid, basket)
         lines = basket.lines
-        before = sum(dishes[k]["price"] * n for k, n in lines.items())
+        before = sum(dishes[k]["price"] * n for k, n, _ in basket.servings())
         if action == "clear":
+            finish(db, uid, basket.number, "ended")
             basket = Cart(basket.number)
             lines, p = basket.lines, eater(db, uid, basket)
         elif action == "remove":
@@ -195,12 +213,10 @@ def add_to_cart(
                 if replace_id not in lines:
                     raise PolicyError("Select an existing dish to swap.")
                 del lines[replace_id]
-            if any(
-                dishes[k]["restaurant_id"] != dishes[dish_id]["restaurant_id"]
-                for k in lines
-            ):
+            place = home(basket)
+            if place and place["id"] != dishes[dish_id]["restaurant_id"]:
                 raise PolicyError(
-                    f"Cart {basket.number} is from {home(basket)['name']}. Clear the cart before "
+                    f"Cart {basket.number} is from {place['name']}. Clear the cart before "
                     "changing restaurants, or add this to another cart number."
                 )
             lines[dish_id] = quantity + (
@@ -243,7 +259,7 @@ def preview_order(uid: int, cart: CartNumber = 0) -> Result:
     with transaction(True) as db:
         known_cart(db, uid, cart)
         _, p, basket = user(db, uid, cart)
-        if not basket.lines:
+        if not basket.count:
             raise PolicyError("Your cart is empty.")
         result = snapshot(p, basket)
         if issue := broken(basket.limits, result.items, result.total):
@@ -277,7 +293,7 @@ def place_order(
         ):
             raise PolicyError("Invalid or expired confirmation. Preview again.")
         _, p, basket = user(db, uid, u["ticket_cart"])
-        if not basket.lines:
+        if not basket.count:
             raise PolicyError("Invalid or expired confirmation. Preview again.")
         result = snapshot(p, basket)
         if issue := broken(basket.limits, result.items, result.total):
@@ -313,6 +329,7 @@ def place_order(
             (order.order_id, uid, time.time(), order.model_dump_json()),
         )
         save(db, uid, Cart(basket.number))
+        finish(db, uid, basket.number, "placed", order.order_id)
         waiting = [c for c in summaries(db, uid) if c.quantity and not c.problem]
         if waiting:
             activate(db, uid, waiting[0].number)
@@ -332,6 +349,15 @@ def orders(uid, limit=20):
         order.status = status(row)
         found.append(order)
     return found
+
+
+def order_in(db, uid, order_id):
+    row = db.execute(
+        "SELECT * FROM orders WHERE uid=? AND id=?", (uid, order_id)
+    ).fetchone()
+    order = Order.model_validate_json(row["payload"])
+    order.status = status(row)
+    return order
 
 
 def lookup(uid, order_id="", cancel=False):

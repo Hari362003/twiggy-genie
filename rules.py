@@ -35,7 +35,7 @@ class Reply(BaseModel):
     offers: list[Offer] = []
     cards: list[deck.Card] = []
     menu: str = ""  # A restaurant whose menu the browser should open.
-    open: str = ""  # A panel the browser should open: location or memory.
+    open: str = ""  # A panel the browser should open: location, memory or group.
     suggest: list[str] = []
     notice: str = ""  # A reminder of something remembered.
     pending: Pending | None = None
@@ -65,7 +65,8 @@ def heading(r):
 
 def lines(r):
     return "\n".join(
-        f"{i.quantity} × {i.name} · ₹{i.price * i.quantity}" for i in r.items
+        f"{i.quantity} × {i.name}{f' for {i.who}' if i.who else ''} · ₹{i.price * i.quantity}"
+        for i in r.items
     )
 
 
@@ -215,7 +216,7 @@ class Conversation:
             text=(lead + "\n" if lead else "") + summary(r),
             result=r,
             suggest=[f"Checkout cart {r.cart}", "Make it two", "Something cheaper"]
-            if len(r.items) == 1 and r.items[0].quantity == 1
+            if len(r.items) == 1 and r.items[0].quantity == 1 and not r.items[0].who
             else [
                 f"Checkout cart {r.cart}",
                 f"Show the menu of {r.items[0].restaurant}",
@@ -371,9 +372,13 @@ class Conversation:
         if name == "cancel_order":
             return await self.cancel()
         if name == "clear":
+            shared = self.account.sharing()
             r = await call("add_to_cart", dish_id="", action="clear")
             self.account.refocus()
-            return Reply(text=f"Cart {r.cart} is empty.", result=r)
+            text = f"Cart {r.cart} is empty."
+            if shared:
+                text += " The group order has ended and its link is closed."
+            return Reply(text=text, result=r)
         if name in ("cart", "preview"):
             r = await call("view_cart")
             if not r.items:
@@ -388,7 +393,7 @@ class Conversation:
             usual = self.account.usual(who)
             if not usual:
                 return Reply(text="You have no past orders yet. Which dish would you like?")  # fmt: skip
-            if who != self.people or (await call("view_cart")).items:
+            if who != self.people or self.account.sharing() or self.account.holding():
                 self.account.new_cart(who)
             for i in usual:
                 r = await call("add_to_cart", dish_id=i.id, quantity=i.quantity)
@@ -451,12 +456,11 @@ class Conversation:
     def targets(self, t, cart):
         """Cart lines the user means. A single-line cart needs no name."""
         words = nlu.food_words(t)
+        mine = [i for i in cart.items if not i.who]  # Friends change their own dishes.
         if words:
-            exact = [i for i in cart.items if all(w in i.name.lower() for w in words)]
-            return exact or [
-                i for i in cart.items if any(w in i.name.lower() for w in words)
-            ]
-        return cart.items if len(cart.items) == 1 else []
+            exact = [i for i in mine if all(w in i.name.lower() for w in words)]
+            return exact or [i for i in mine if any(w in i.name.lower() for w in words)]
+        return mine if len(mine) == 1 else []
 
     async def edit(self, t, cart):
         """Change the current cart, or return None when the text is a new request."""
@@ -465,6 +469,10 @@ class Conversation:
 
         if re.search(r"(?:^|[,;.]\s*|\b(?:and|but|just|then|please|to|you|now)\s+)(?:remove|delete|drop|take out|hata(?: do|o)?|nikal(?: do|o)?)\b", t):  # fmt: skip
             hit = self.targets(t, cart)
+            words = nlu.food_words(t)
+            theirs = [i for i in cart.items if i.who and words and all(w in i.name.lower() for w in words)]  # fmt: skip
+            if theirs and not hit:
+                return Reply(text=f"{theirs[0].name} was added by {theirs[0].who}. You can remove it under Group order in the cart. Your cart is unchanged.")  # fmt: skip
             if len(hit) != 1 or (not nlu.food_words(t) and not re.search(r"\b(?:it|that|this)\b", t)):  # fmt: skip
                 return which
             old, plan = hit[0], extract(t)
@@ -539,8 +547,8 @@ class Conversation:
             cap = min(cap, old.price - 1)
         if re.search(r"\b(?:faster|quicker|jaldi(?: wala)?$)(?:\b|$)", wish):
             plan.max_eta = min(plan.max_eta, old.eta - 1)
-        extra = {"restaurant_id": old.restaurant_id} if len(cart.items) > 1 else {}
-        held = {i.id for i in cart.items}
+        extra = {"restaurant_id": old.restaurant_id} if len(cart.items) > 1 or self.account.sharing() else {}  # fmt: skip
+        held = {i.id for i in cart.items if not i.who}
         found = [i for i in await self.find(plan, cap, **extra) if i.id not in held]
         if not found:
             return Reply(text=f"I found no suitable swap for {old.name}. Keep it?")

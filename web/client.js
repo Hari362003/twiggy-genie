@@ -1,4 +1,3 @@
-const $ = (id) => document.getElementById(id);
 const initial = {
   city: "Bengaluru",
   diet: "veg",
@@ -9,16 +8,7 @@ const initial = {
 // First visit: sign in, create an account or choose guest mode on the login page.
 const entered = sessionStorage.token || sessionStorage.guest;
 if (!entered) location.replace("/login");
-const DIETS = {
-  veg: "Vegetarian",
-  jain: "Jain",
-  eggetarian: "Eggetarian",
-  nonveg: "Non-vegetarian",
-};
-const ALLERGENS = ["peanut", "tree_nut", "dairy", "gluten", "soy", "egg", "shellfish"];
-const KINDS = { veg: "Veg", egg: "Egg", nonveg: "Non-veg" };
 const PAY = { upi: "UPI", card: "Card", cod: "Cash on delivery" };
-const STAGES = ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"];
 let token = sessionStorage.token,
   profile = initial,
   carts = [],
@@ -33,25 +23,9 @@ let token = sessionStorage.token,
   areas = {},
   watch;
 
-const rupees = (n) => "₹" + n.toLocaleString("en-IN");
-const words = (s) => s.replaceAll("_", " ");
-const sentence = (s) => words(s)[0].toUpperCase() + words(s).slice(1).toLowerCase();
 const people = (names) =>
   names.map((n) => (n === "me" ? "you" : n)).join(" and ");
 
-function node(parent, tag, value = "", cls = "") {
-  const el = document.createElement(tag);
-  el.className = cls;
-  el.textContent = value;
-  parent?.append(el);
-  return el;
-}
-function button(parent, label, cls, act) {
-  const el = node(parent, "button", label, cls);
-  el.type = "button";
-  el.onclick = act;
-  return el;
-}
 async function api(path, body, method) {
   const r = await fetch("/api/" + path, {
     method: method || (body ? "POST" : "GET"),
@@ -95,8 +69,9 @@ function remember(data) {
 // Carts
 
 function current() {
-  return carts.find((c) => c.active) || { number: 1, items: [], total: 0, people: [], limits: {} };
+  return carts.find((c) => c.active) || { number: 1, items: [], quantity: 0, total: 0, people: [], limits: {} };
 }
+const busyCart = (c) => c.quantity > 0 || !!c.group;
 async function refresh() {
   const known = profile.lat != null || profile.address !== "City centre";
   $("loc-lead").textContent = known ? "Deliver to" : "Set your location";
@@ -118,11 +93,11 @@ function drawCarts() {
   const cart = current();
   const several = carts.length > 1 || cart.number > 1;
   $("cart-title").textContent = several ? "Cart " + cart.number : "Your cart";
-  $("count").textContent = cart.items.reduce((n, i) => n + i.quantity, 0);
+  $("count").textContent = cart.quantity;
   $("carts").replaceChildren();
-  $("carts").hidden = !several && !cart.items.length;
+  $("carts").hidden = !several && !busyCart(cart);
   for (const c of carts) {
-    const label = "Cart " + c.number + (c.people.length ? " · " + people(c.people) : "");
+    const label = "Cart " + c.number + (c.people.length ? " · " + people(c.people) : "") + (c.group ? " · Group" : "");
     const tab = button($("carts"), label, "cart-tab", async () => {
       carts = (await json(`carts/${c.number}/use`, {})).carts;
       stale();
@@ -130,7 +105,7 @@ function drawCarts() {
     });
     tab.setAttribute("aria-pressed", c.active);
   }
-  if (cart.items.length && carts.length < 5)
+  if (busyCart(cart) && carts.length < 5)
     button($("carts"), "New cart", "cart-tab new", async () => {
       await json("carts", {});
       stale();
@@ -138,25 +113,28 @@ function drawCarts() {
     });
   $("cart-error").textContent = cart.problem ? cart.problem + " This cart is on hold." : "";
   $("total").textContent = rupees(cart.total);
-  $("checkout").disabled = !cart.items.length || !!cart.problem;
-  $("checkout").textContent = cart.items.length
+  $("checkout").disabled = !cart.quantity || !!cart.problem;
+  $("checkout").textContent = cart.quantity
     ? "Checkout · " + rupees(cart.total)
     : "Checkout";
-  $("clear").hidden = !cart.items.length;
+  $("clear").hidden = !cart.quantity;
   $("items").replaceChildren();
-  if (!cart.items.length) {
+  if (!busyCart(cart)) {
     const e = node($("items"), "div", "Your cart is empty", "empty");
     node(e, "p", "Ask for a dish and it will show up here.");
   } else {
     const who = cart.people.length ? " · for " + people(cart.people) : "";
-    node($("items"), "p", `${cart.restaurant} · ${cart.eta} min${who}`);
+    node($("items"), "p", [cart.restaurant, cart.eta && cart.eta + " min"].filter(Boolean).join(" · ") + who);
   }
+  if (cart.group) node($("items"), "h3", "Your dishes");
+  if (cart.group && !cart.items.length) node($("items"), "p", "You haven't added anything yet.");
   for (const i of cart.items) {
     const row = node($("items"), "div", "", "row line");
     node(row, "strong", i.quantity + " × " + i.name);
     node(row, "span", rupees(i.price * i.quantity), "amount");
     stepper($("items"), i, cart.number);
   }
+  drawGroup(cart);
   const { max_price: cap, exclude = [], avoid = [] } = cart.limits;
   const stated = [
     ...(cap ? ["up to " + rupees(cap)] : []),
@@ -171,6 +149,126 @@ function drawCarts() {
     await refresh();
   });
 }
+
+// Group orders. Friends change the cart from their own page, so this one looks for news.
+
+function drawGroup(cart) {
+  const box = $("group");
+  box.replaceChildren();
+  box.hidden = !busyCart(cart);
+  if (box.hidden) return;
+  if (!cart.group) {
+    button(box, "Order with friends", "btn outline", () => openGroup(cart.restaurant_id));
+    return;
+  }
+  const { friends, open } = cart.group;
+  const act = (path, body, method) => async () => {
+    try {
+      carts = (await json(`group/${cart.number}${path}`, body, method)).carts;
+      stale();
+      drawCarts();
+    } catch (e) {
+      $("cart-error").textContent = e.message;
+    }
+  };
+  const head = node(box, "div", "", "row");
+  node(head, "h3", "Group order");
+  button(head, "Share link", "btn", () => openGroup(cart.restaurant_id));
+  if (!friends.length) node(box, "p", "No friends have joined yet.");
+  for (const f of friends) {
+    const row = node(box, "div", "", "row friend");
+    const text = node(row, "div");
+    node(text, "strong", f.name);
+    node(text, "span", eats(f), "card-facts");
+    button(row, "Remove", "btn", act("/friends/" + f.id, undefined, "DELETE")).ariaLabel =
+      `Remove ${f.name} and their dishes`;
+    for (const i of f.items) {
+      const line = node(box, "div", "", "row friend-line");
+      node(line, "span", `${i.quantity} × ${i.name}`);
+      node(line, "span", rupees(i.price * i.quantity), "amount");
+    }
+    if (!f.items.length) node(box, "p", "Nothing added yet.");
+  }
+  if (!open) node(box, "p", "Friends can't join or change anything now.");
+  const foot = node(box, "div", "", "row");
+  button(foot, open ? "Stop changes" : "Allow changes", "btn", act("", { open: !open }, "PUT"));
+  button(foot, "End group order", "btn", act("", undefined, "DELETE"));
+}
+function openGroup(restaurant) {
+  const cart = carts.find((c) => c.group && c.active && c.restaurant_id === restaurant);
+  $("group-error").textContent = "";
+  $("group-form").hidden = !!cart;
+  $("group-link").hidden = !cart;
+  $("group-form").dataset.restaurant = restaurant;
+  if (cart) {
+    $("link").value = `${location.origin}/join/${cart.group.code}`;
+    $("copy").textContent = "Copy link";
+    $("send-link").hidden = !navigator.share;
+  } else $("host").value = localStorage.host || "";
+  const cap = (cart || current()).limits.max_price;
+  $("group-limit").textContent = cap
+    ? `You asked for up to ${rupees(cap)}. That covers everyone's dishes together. Remove it in the cart if friends need more.`
+    : "";
+  if ($("menu").open) $("menu").close();
+  if (!$("group-dialog").open) $("group-dialog").showModal();
+}
+$("group-form").onsubmit = async (e) => {
+  e.preventDefault();
+  const restaurant = $("group-form").dataset.restaurant;
+  const host = $("host").value.trim();
+  try {
+    await json("group", { restaurant_id: restaurant, host });
+    localStorage.host = host;
+    await refresh();
+    openGroup(restaurant);
+  } catch (err) {
+    $("group-error").textContent = err.message;
+  }
+};
+$("copy").onclick = async () => {
+  try {
+    await navigator.clipboard.writeText($("link").value);
+    $("copy").textContent = "Copied";
+  } catch {
+    $("link").select();
+    $("group-error").textContent = "Copy the selected link yourself.";
+  }
+};
+$("send-link").onclick = () =>
+  navigator
+    .share({ title: "Order with me on Twiggy Genie", url: $("link").value })
+    .catch(() => {});
+const friendsOf = (list) =>
+  Object.fromEntries(
+    list.filter((c) => c.group).map((c) => [c.group.code, { cart: c, friends: c.group.friends }]),
+  );
+async function lookForFriends() {
+  if (busy || document.hidden || !carts.some((c) => c.group)) return;
+  const before = JSON.stringify(carts);
+  const next = (await json("carts")).carts;
+  if (busy || JSON.stringify(carts) !== before || JSON.stringify(next) === before) return;
+  const was = friendsOf(carts);
+  carts = next;
+  const news = [];
+  let dishes = false;
+  for (const [code, { cart, friends }] of Object.entries(friendsOf(next)))
+    for (const f of friends) {
+      const old = was[code]?.friends.find((x) => x.id === f.id);
+      if (!old) news.push(`${f.name} joined Cart ${cart.number}.`);
+      if (JSON.stringify(old?.items || []) !== JSON.stringify(f.items)) {
+        dishes = true;
+        news.push(`${f.name} now has ${f.items.map((i) => `${i.quantity} × ${i.name}`).join(", ") || "no dishes"}.`);
+      }
+    }
+  const checking = !!ticket;
+  if (dishes) stale();
+  drawCarts();
+  if (!news.length) return;
+  message(news.join(" ") + (checking && dishes ? " Check the order again before you pay." : ""), "status news");
+  if (checking && dishes) suggestions([`Checkout cart ${current().number}`]);
+}
+setInterval(() => lookForFriends().catch(() => {}), 4000);
+
 function stepper(parent, dish, cart, after = refresh) {
   const box = node(parent, "div", "", "stepper");
   const change = (n) => async () => {
@@ -207,7 +305,7 @@ async function pick(dish) {
   const r = await json("pick", { dish_id: dish.id });
   stale();
   await refresh();
-  const moved = before.items.length && r.cart !== before.number;
+  const moved = busyCart(before) && r.cart !== before.number;
   return (
     `Added ${dish.name} to Cart ${r.cart}.` +
     (moved ? ` It is from a different restaurant, so Cart ${before.number} is unchanged.` : "")
@@ -216,10 +314,6 @@ async function pick(dish) {
 
 // Restaurants and dishes
 
-function kind(parent, type) {
-  const el = node(parent, "span", KINDS[type], "kind " + type);
-  return el;
-}
 function shelf(parent, cards, label) {
   const box = node(parent, "div", "", "shelf");
   const row = node(box, "div", "", "shelf-row");
@@ -311,13 +405,7 @@ async function drawMenu() {
   const cart = held.find((c) => c.active) || held.find((c) => String(c.people) === String(current().people));
   for (const d of dishes) {
     const row = node(list, "div", "", "dish");
-    const text = node(row, "div");
-    kind(text, d.veg_type);
-    node(text, "strong", d.name, "dish-name");
-    const spice = ["Not spicy", "Mild", "Mild", "Medium", "Hot", "Very hot"][d.spice_level];
-    node(text, "span", `${rupees(d.price)} · ${d.rating} ★ · ${d.eta} min · ${spice}`, "card-facts");
-    if (d.allergens.length)
-      node(text, "span", "Contains " + d.allergens.map(words).join(", "), "card-facts");
+    dishText(row, d);
     const inCart = cart?.items.find((i) => i.id === d.id);
     if (inCart) stepper(row, inCart, cart.number, drawMenu);
     else
@@ -339,6 +427,7 @@ async function drawMenu() {
   return true;
 }
 $("menu-filter").oninput = drawMenu;
+$("menu-group").onclick = () => openGroup(openPlace);
 $("menu").onclose = () => {
   const cart = current();
   if (cart.restaurant_id === openPlace && cart.items.length) {
@@ -358,7 +447,7 @@ function payCard(r, again) {
   node(box, "p", `${r.items[0].restaurant} · about ${eta} min`, "facts");
   for (const i of r.items) {
     const row = node(box, "div", "", "row");
-    node(row, "span", `${i.quantity} × ${i.name}`);
+    node(row, "span", `${i.quantity} × ${i.name}${i.who ? " for " + i.who : ""}`);
     node(row, "span", rupees(i.price * i.quantity), "amount");
   }
   const total = node(box, "div", "", "row total");
@@ -398,9 +487,7 @@ function drawOrders(live, latest) {
     node(el, "strong", `${o.items[0].restaurant} · ${sentence(o.status)}`);
     node(el, "span", `${rupees(o.total)} · ${PAY[o.payment_method]}, simulated`, "status-facts");
     if (o.status !== "CANCELLED") {
-      const bar = node(el, "div", "", "stages");
-      bar.setAttribute("aria-hidden", "true");
-      STAGES.forEach((s, n) => node(bar, "i", "", n <= STAGES.indexOf(o.status) ? "on" : ""));
+      stages(el, o.status);
     }
   }
 }
@@ -541,6 +628,10 @@ async function finish(e, text, used, trace, answer) {
   if (e.menu) await openMenu(e.menu);
   if (e.open === "location") openLocation();
   if (e.open === "memory") openMemory();
+  if (e.open === "group") {
+    await refresh();
+    openGroup(current().restaurant_id);
+  }
   if (voice && window.speechSynthesis)
     speechSynthesis.speak(new SpeechSynthesisUtterance(answer.textContent));
 }
@@ -657,18 +748,6 @@ $("loc").onclick = openLocation;
 
 // Memory
 
-function choices(box, chosen) {
-  box.querySelectorAll("label").forEach((x) => x.remove());
-  for (const a of ALLERGENS) {
-    const label = node(box, "label", "", "check");
-    const input = node(label, "input");
-    input.type = "checkbox";
-    input.value = a;
-    input.checked = chosen.includes(a) || (chosen.includes("nut") && /nut/.test(a));
-    label.append(sentence(a));
-  }
-}
-const ticked = (box) => [...box.querySelectorAll(":checked")].map((x) => x.value);
 async function openMemory() {
   const data = await json("memory");
   for (const id of ["warning", "person-error"]) $(id).textContent = "";
@@ -688,7 +767,7 @@ async function openMemory() {
     node(
       text,
       "span",
-      [DIETS[p.diet] || "Diet not set", ...p.allergens.map((a) => "no " + words(a))].join(" · "),
+      eats(p),
       "card-facts",
     );
     button(row, "Edit", "btn", () => editPerson(p)).ariaLabel = "Edit " + p.name;

@@ -28,6 +28,7 @@ flowchart TD
 | cards.py | Groups dishes into restaurant cards. |
 | places.py | Areas and coordinates in the six cities. |
 | commerce.py | Cart updates, checkout, cancellation, lifecycle and shared operation dispatch. A failed operation rolls back before returning an error. |
+| groups.py | Group orders: the host's controls and the only operations a friend's link allows. |
 | gateway.py | MCP schemas, descriptions and identity propagation. Gets the user from authenticated request state. |
 | nlu.py | Pure English and Hinglish parser. Cuts prices, times, ratings and restaurant names out of the text first, so any remaining number is a quantity. Dish vocabulary comes from the catalogue. |
 | rules.py | Conversation controller: approvals, cart edits, swaps, multi-dish orders, lists and alternatives. All actions use an injected tool caller. |
@@ -72,6 +73,15 @@ A request fills a cart and stops. Checkout is a separate step, so a misread sent
 * An allergy the user states about themselves goes to their own profile and never loosens or tightens a cart that is only for someone else.
 * places stores saved addresses. A location change revokes any open preview. A cart from another city stays saved, on hold, and cannot be placed.
 * payment_method and payment_status are stored on the order. payment_status is always SIMULATED.
+
+## Group orders
+
+* groups has one row per shared cart: a 128-bit random code, the owner, cart number, restaurant, expiry and state (open, closed, placed, ended). A unique index allows one live group per cart. friends has a name, diet, allergies and dish lines per person, and the SHA-256 digest of that friend's own token.
+* store.py attaches the group to its cart when it loads, so preview, purchase, totals and limits read one combined cart. commerce.py checks each line against the profile of the person who added it, with the host's delivery point.
+* The /api/join routes are outside account authentication. They accept only a friend token, which is stored apart from sessions and is useless on every other route. They return no address and no allergies of other people.
+* A friend's change and the limit check share one write transaction. It revokes a confirmation id only when that id belongs to the shared cart.
+* The host's chat edits only the host's own dishes. Clearing the cart ends the group. Friends' names and dishes are left out of model prompts. My usual and tastes ignore what friends ate.
+* Both pages poll every four seconds while a group is open.
 
 ## State and invariants
 

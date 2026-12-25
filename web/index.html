@@ -83,6 +83,7 @@
         <nav id="carts" class="carts" aria-label="Carts"></nav>
         <div id="items" class="rule"></div>
         <div id="limits" class="limits" hidden></div>
+        <div id="group" class="rule" hidden></div>
         <div class="row rule total">
           <span>Total</span><span class="amount" id="total">₹0</span>
         </div>
@@ -105,7 +106,30 @@
       <label class="field" id="menu-find">Find a dish<input id="menu-filter" type="search" autocomplete="off" /></label>
       <p id="menu-error" class="error" role="alert"></p>
       <div id="menu-list"></div>
+      <button class="btn outline" id="menu-group">Order with friends</button>
       <button class="btn primary" id="menu-done" data-close>Back to chat</button>
+    </dialog>
+
+    <dialog id="group-dialog" aria-labelledby="group-title">
+      <div class="row">
+        <h2 id="group-title">Order with friends</h2>
+        <button class="round" data-close aria-label="Close">✕</button>
+      </div>
+      <p class="facts">
+        Friends open your link and add their own dishes. Genie checks each person's diet and
+        allergies. Only you can place the order.
+      </p>
+      <form id="group-form">
+        <label class="field">Your name, so friends know whose order it is<input id="host" maxlength="30" required autocomplete="given-name" /></label>
+        <button class="btn primary" id="group-start">Create link</button>
+      </form>
+      <div id="group-link" hidden>
+        <label class="field">Link for your friends<input id="link" readonly /></label>
+        <button class="btn primary" id="copy">Copy link</button>
+        <button class="btn outline" id="send-link">Send it with another app</button>
+      </div>
+      <p id="group-limit" class="facts"></p>
+      <p id="group-error" class="error" role="alert"></p>
     </dialog>
 
     <dialog id="location" aria-labelledby="location-title">
@@ -165,6 +189,7 @@
       </div>
     </dialog>
     <script src="/art.js"></script>
+    <script src="/ui.js"></script>
     <script src="/client.js"></script>
   </body>
 </html>

@@ -173,6 +173,7 @@ class Item(BaseModel):
     rating: float
     restaurant_rating: float
     quantity: int = 1
+    who: str | None = None  # The friend who added it to a group order.
 
 
 class Restaurant(BaseModel):
@@ -258,9 +259,11 @@ def broken(limits, items, total):
     """Why a basket breaks what the user said about it in chat, if it does."""
     for i in items:
         d = i.model_dump()
+        name = i.name + (f" for {i.who}" if i.who else "")
         if not allowed(d, "nonveg", limits.get("exclude", [])):
-            return f"{i.name} contains {', '.join(i.allergens).replace('_', ' ')}, which you asked to avoid."
-        if not allowed(d, limits.get("diet") or "nonveg", []):
+            return f"{name} contains {', '.join(i.allergens).replace('_', ' ')}, which you asked to avoid."
+        # "Veg dosa" describes what the host eats. Friends state their own diet.
+        if not i.who and not allowed(d, limits.get("diet") or "nonveg", []):
             return f"{i.name} is not {limits['diet']}."
     cap = limits.get("max_price", NO_CAP)
     if cap < NO_CAP and total > cap:
@@ -288,7 +291,7 @@ def travel(p, r):
     return math.ceil(2 * 6371 * math.asin(math.sqrt(min(1, h))) * 60 / 30)
 
 
-def item(d, p, n=1):
+def item(d, p, n=1, who=None):
     r = restaurants[d["restaurant_id"]]
     return Item(
         **d,
@@ -297,6 +300,7 @@ def item(d, p, n=1):
         cuisine=r["cuisine"],
         eta=d["prep_minutes"] + travel(p, r),
         quantity=n,
+        who=who,
     )
 
 

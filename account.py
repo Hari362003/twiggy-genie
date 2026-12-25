@@ -11,6 +11,7 @@ from typing import Literal
 from pydantic import BaseModel, Field, field_validator
 
 import commerce
+import groups
 import places
 import store
 from domain import Diet, PolicyError, Profile, allowed, cities, dishes
@@ -156,12 +157,17 @@ class Account:
     def holding(self):
         """Is there food in the cart in use?"""
         with transaction() as db:
-            return bool(store.user(db, self.uid)[2].lines)
+            return bool(store.user(db, self.uid)[2].count)
+
+    def sharing(self):
+        """Is the cart in use a group order?"""
+        with transaction() as db:
+            return bool(store.user(db, self.uid)[2].group)
 
     def refocus(self):
         """Move on to a cart that has food in it, if the one in use is empty."""
         with transaction(True) as db:
-            if not store.user(db, self.uid)[2].lines:
+            if not store.user(db, self.uid)[2].count:
                 self._settle(db, refocus=True)
 
     def carts(self):
@@ -178,6 +184,7 @@ class Account:
                         **row.model_dump(),
                         "items": [i.model_dump() for i in items],
                         "limits": cart.limits,
+                        "group": groups.shown(cart, p) if cart.group else None,
                     }
                 )
             return rows
@@ -213,14 +220,14 @@ class Account:
             cart = store.user(db, self.uid)[2]
             if cart.people == names:
                 return cart.number, []
-            if not cart.lines or keep_dishes:
+            if not cart.busy or keep_dishes:
                 cart.people = names
                 commerce.save(db, self.uid, cart)
                 return cart.number, self._settle(db)
             p = store.profile(db, self.uid)
             for n, other in store.carts(db, self.uid).items():
                 if (
-                    other.lines
+                    other.busy
                     and other.people == names
                     and commerce.home(other)["city"] == p.city
                 ):
@@ -290,14 +297,21 @@ class Account:
 
     # Tastes
 
-    def usual(self, names=()):
-        """The basket these people repeat most in the last 20 orders. Ties go to the newest."""
-        names = self._names(names)
-        baskets = [
-            o.items
+    def _eaten(self, names):
+        """Past orders for these people. What friends added to a group order is not theirs."""
+        past = [
+            o
             for o in commerce.orders(self.uid)
             if o.status != "CANCELLED" and o.people == names
         ]
+        for o in past:
+            o.items = [i for i in o.items if not i.who]
+        return [o for o in past if o.items]
+
+    def usual(self, names=()):
+        """The basket these people repeat most in the last 20 orders. Ties go to the newest."""
+        names = self._names(names)
+        baskets = [o.items for o in self._eaten(names)]
         keys = [tuple(sorted((i.id, i.quantity) for i in b)) for b in baskets]
         return baskets[keys.index(max(keys, key=keys.count))] if keys else []
 
@@ -309,11 +323,7 @@ class Account:
         """
         names = self._names(names)
         cuisines, spots, food, spice, weight = Counter(), Counter(), Counter(), 0, 0
-        past = [
-            o
-            for o in commerce.orders(self.uid)
-            if o.status != "CANCELLED" and o.people == names
-        ]
+        past = self._eaten(names)
         for age, order in enumerate(past):
             w = 0.9**age
             cuisines[order.items[0].cuisine] += w

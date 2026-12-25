@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Group order · Twiggy Genie</title>
+    <link rel="icon" href="/brand/favicon.svg" type="image/svg+xml" />
+    <link rel="alternate icon" href="/brand/favicon-32.png" />
+    <link rel="apple-touch-icon" href="/brand/apple-touch-icon.png" />
+    <meta name="theme-color" content="#4a1545" />
+    <link rel="stylesheet" href="/tokens.css" />
+    <link rel="stylesheet" href="/components.css" />
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <div id="invite" class="auth">
+      <main>
+        <span class="brand"><img src="/brand/logo-on-turmeric.svg" alt="Twiggy Genie" /></span>
+        <section>
+          <h1 id="invite-title">Opening the group order…</h1>
+          <p id="lead"></p>
+          <form id="join" hidden>
+            <label class="field">Your name<input id="name" maxlength="30" required autocomplete="given-name" /></label>
+            <label class="field">Your diet<select id="diet" required></select></label>
+            <fieldset id="allergies" class="checks"><legend>Your allergies</legend></fieldset>
+            <p class="facts" id="sees"></p>
+            <p id="join-error" class="error" role="alert"></p>
+            <button class="btn primary" id="enter">See the menu</button>
+          </form>
+        </section>
+        <p class="note">Demo app. Orders are simulated and no payment is taken.</p>
+      </main>
+    </div>
+
+    <div id="order" hidden>
+      <header>
+        <span class="brand"><img src="/brand/logo-on-dark.svg" alt="Twiggy Genie" /></span>
+        <div><span id="who"></span></div>
+      </header>
+      <main class="shop">
+        <section class="chat">
+          <h1 id="title" class="group-title"></h1>
+          <p id="facts" class="facts"></p>
+          <p id="banner" class="status" role="status" hidden></p>
+          <div id="progress" hidden></div>
+          <label class="field" id="find">Find a dish<input id="filter" type="search" autocomplete="off" /></label>
+          <p id="error" class="error" role="alert"></p>
+          <div id="menu-list"></div>
+          <p class="note">For allergies, always check with the restaurant.</p>
+        </section>
+        <aside class="ticket" aria-label="Group order">
+          <h2>Your dishes</h2>
+          <div id="mine"></div>
+          <div class="row rule total"><span>Your share</span><span class="amount" id="share">₹0</span></div>
+          <p id="left"></p>
+          <div class="rule">
+            <h3>Everyone else</h3>
+            <div id="others" aria-live="polite"></div>
+          </div>
+          <div class="rule">
+            <h3>Checked for you</h3>
+            <p id="rules"></p>
+            <button class="btn" id="edit">Change</button>
+          </div>
+        </aside>
+      </main>
+      <dialog id="mine-rules" aria-labelledby="rules-title">
+        <div class="row">
+          <h2 id="rules-title">What you eat</h2>
+          <button class="round" data-close aria-label="Close">✕</button>
+        </div>
+        <form id="change">
+          <label class="field">Your diet<select id="new-diet" required></select></label>
+          <fieldset id="new-allergies" class="checks"><legend>Your allergies</legend></fieldset>
+          <p id="change-error" class="error" role="alert"></p>
+          <button class="btn primary">Save</button>
+        </form>
+      </dialog>
+    </div>
+    <script src="/ui.js"></script>
+    <script src="/join.js"></script>
+  </body>
+</html>

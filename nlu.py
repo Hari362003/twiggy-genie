@@ -812,6 +812,14 @@ PAYMENTS = {
 }
 
 
+GROUP = (
+    LEAD
+    + r"(?:(?:start|create|make|open|begin|set up|do|place|i want|we want)\s+)?(?:an?\s+|the\s+|my\s+)*"
+    r"(?:group (?:order|cart)|order (?:together )?with (?:my |our )?friends"
+    r"|(?:invite|add) (?:my |our |some )?friends"
+    r"|share (?:my |the |this )?(?:cart|order)(?: with (?:my |our )?friends)?"
+    r"|(?:doston|dosto|friends) ke saath order(?: karo| karna hai)?)"
+)
 NO_LIMIT = (
     r"(?:please )?(?:no|remove|forget|ignore|drop|lift)(?: the| my| that)?(?: price| budget| spending)? "
     r"(?:limit|budget|cap)(?: please| now)?"

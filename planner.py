@@ -469,14 +469,17 @@ async def run(turn, profile, call, tools, usage, settings, current, prior, home=
                 if not result.items:
                     return "Your cart is empty.", result
                 return "\n".join(
-                    f"{i.quantity} × {i.name}" for i in result.items
+                    f"{i.quantity} × {i.name}{f' for {i.who}' if i.who else ''}"
+                    for i in result.items
                 ) + f"\nTotal ₹{result.total}.", result
             if name == "track_order":
                 return f"Order {result.order.order_id} · {result.order.status}", result
             items = [
                 i
                 for i in result.items
-                if name == "view_cart" or eligible(i, limits) and i.price <= cap
+                # A friend's dishes and name stay out of the prompt. Only they can change them.
+                if name == "view_cart" and not i.who
+                or name != "view_cart" and eligible(i, limits) and i.price <= cap
             ]
             if name in {"search_restaurants", "get_menu"}:
                 empty = not items

@@ -83,12 +83,24 @@ If the provider fails, Genie retries once, then answers with the rules agent and
 | --- | --- |
 | Restaurant cards | A request for ideas shows up to eight open restaurants with delivery time and a matching dish. A clear request such as **order a masala dosa** goes straight to the cart. |
 | Carts 1 to 5 | One restaurant per cart. A dish from another restaurant opens the next cart. Each cart keeps its own people and stated limits. One cart is placed at a time. |
+| Group orders | Press **Order with friends** in a menu or cart, or say **start a group order**, and share the link. Friends need no account. They enter a name, diet and allergies, then add their own dishes to your cart. See below. |
 | Checkout | Items, minutes, total, address, and UPI, card or cash on delivery. The brief does not ask for payments, so the choice is recorded on the order as SIMULATED and no money or card detail is ever requested. |
 | People | Diet and allergies are stored as exact facts for you and for each person you name. A cart for someone else is checked against their profile. A shared cart is checked against everyone in it. |
 | Tastes | Cuisines and dishes from past orders change the order of suggestions. They are never used to decide whether a dish is allowed. This is simple counting, not a trained model. |
 | Allergy reminders | When a saved allergy removes dishes you asked for by name, Genie says so and offers **This is for someone else**. |
 | Location | Set by city and area, by the browser's location, or in chat. Genie knows the main areas of the six cities. It has no street map, so any other place opens the picker. |
 | Fewer dead ends | If nothing arrives in ten minutes, Genie names the quickest option. Suggested replies sit under each answer, and stated limits are shown on the cart with a Remove button. |
+
+### Group orders by link
+
+* Each friend's dishes are checked on the server against that friend's own diet and allergies. Yours are checked against yours.
+* A price limit you stated covers everyone's dishes together, also when two friends add at the same moment. An ingredient you asked to keep out applies to everyone.
+* Only you can check out. If a friend changes a dish while your checkout is open, that checkout stops working and you get a fresh one with the new total. The second yes above ₹2,000 or your budget still applies.
+* A friend's page shows your name, the restaurant and everyone's dishes. It never shows your address. You see each friend's diet and allergies, and the join form says so.
+* You can remove a friend, stop changes or end the group order. A link takes up to 10 friends and stops working after 24 hours, or once the order is placed. After that a friend's page only follows the order status.
+* The eight MCP tools and their arguments are unchanged. In a group order, each item in a result also names the friend in **who**.
+
+To try it alone, open the link in a private window.
 
 The microphone appears when the browser provides speech recognition. Speech input uses en-IN, puts the transcript into the composer for review and enables spoken replies where synthesis is available. Browser speech services may process audio remotely. Voice hardware and multilingual accuracy were not tested.
 

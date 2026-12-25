@@ -5,7 +5,9 @@ from contextlib import closing
 import concurrent.futures
 import json
 import os
+import re
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 import httpx
@@ -291,6 +293,15 @@ class System(unittest.TestCase):
                     self.assertTrue(bad.isError)
 
         asyncio.run(check())
+
+    def test_image_has_every_module(self):
+        """The Dockerfile copies files by name. A missing one only fails on the live site."""
+        copied = set(re.findall(r"(\w+)\.py", Path("Dockerfile").read_text()))
+        for name in copied:
+            source = Path(name + ".py").read_text(encoding="utf8")
+            used = set(re.findall(r"^\s*(?:from|import) (\w+)", source, re.M))
+            local = {m for m in used if Path(m + ".py").exists()}
+            self.assertLessEqual(local, copied, name)
 
     def test_usual(self):
         self.add()

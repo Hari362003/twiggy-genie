@@ -9,12 +9,13 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-SUITES = ["system", "planner", "language", "providers", "safety", "features"]
+SUITES = ["system", "planner", "language", "providers", "safety", "features", "groups"]
 JOBS = {f"test_{s}": ["-m", "unittest", "-v", f"test_{s}"] for s in SUITES}
 JOBS["evaluate"] = ["evaluate.py"]
 if "--browser" in sys.argv:
     JOBS["browser desktop"] = ["browser_test.py", "desktop"]
     JOBS["browser phone"] = ["browser_test.py", "phone"]
+    JOBS["browser group"] = ["browser_test.py", "group"]
 
 
 def clean():

@@ -15,6 +15,7 @@ import agent
 import cards
 import commerce
 import context
+import groups
 import places
 import store
 from account import GUEST, Account, Person, Place, locate
@@ -39,6 +40,7 @@ async def authentication(request: Request, call_next):
         path = request.scope["path"] = "/mcp"
     if path.startswith("/mcp") or (
         path.startswith("/api/")
+        and not path.startswith("/api/join/")  # Friends hold a link, not an account.
         and path not in ["/api/login", "/api/signup", "/api/eval/token"]
     ):
         header = request.headers.get("authorization", "")
@@ -203,6 +205,77 @@ def pick(me: Me, data: Pick):
     return commerce.add_to_cart(me.uid, data.dish_id, data.quantity, cart=number)
 
 
+class Share(BaseModel):
+    restaurant_id: str = Field(max_length=20)
+    host: groups.Name
+
+
+@app.post("/api/group")
+def share(me: Me, data: Share):
+    """Open a cart to friends. Asking again returns the same link."""
+    return groups.start(me.uid, data.restaurant_id, data.host)
+
+
+class Gate(BaseModel):
+    open: bool
+
+
+@app.put("/api/group/{number}")
+def gate(me: Me, number: int, data: Gate):
+    groups.gate(me.uid, number, data.open)
+    return {"carts": me.carts()}
+
+
+@app.delete("/api/group/{number}")
+def end_group(me: Me, number: int):
+    groups.end(me.uid, number)
+    return {"carts": me.carts()}
+
+
+@app.delete("/api/group/{number}/friends/{friend}")
+def remove_friend(me: Me, number: int, friend: int):
+    groups.remove(me.uid, number, friend)
+    return {"carts": me.carts()}
+
+
+def friend_token(request: Request):
+    header = request.headers.get("authorization", "")
+    return header[7:] if header.lower().startswith("bearer ") else ""
+
+
+Token = Annotated[str, Depends(friend_token)]
+
+
+@app.exception_handler(groups.Stranger)
+async def stranger(request, exc):
+    return JSONResponse({"detail": str(exc)}, 401)
+
+
+@app.get("/api/join/{code}")
+def invited(code: str):
+    return groups.invitation(code)
+
+
+@app.post("/api/join/{code}")
+def join(code: str, data: groups.Guest):
+    return groups.join(code, data)
+
+
+@app.get("/api/join/{code}/order")
+def friend_order(code: str, token: Token):
+    return groups.view(code, token)
+
+
+@app.put("/api/join/{code}/order")
+def friend_choose(code: str, token: Token, data: groups.Choice):
+    return groups.choose(code, token, data)
+
+
+@app.put("/api/join/{code}/me")
+def friend_rules(code: str, token: Token, data: groups.Eats):
+    return groups.update(code, token, data)
+
+
 @app.get("/api/memory")
 def memory(me: Me):
     return {
@@ -297,6 +370,11 @@ app.router.routes.extend(mcp.streamable_http_app().routes)
 @app.get("/login", include_in_schema=False)
 def login_page():
     return FileResponse("web/login.html")
+
+
+@app.get("/join/{code}", include_in_schema=False)
+def join_page(code: str):
+    return FileResponse("web/join.html")
 
 
 app.mount("/", StaticFiles(directory="web", html=True))

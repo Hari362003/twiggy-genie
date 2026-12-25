@@ -41,7 +41,7 @@ class Setting:
             turn.text = wanted[:800]
         elif not nlu.cart_named(turn.text)[0]:
             return None
-        return self.memory() or self.place() or await self.cart() or self.people()
+        return self.memory() or self.group() or self.place() or await self.cart() or self.people()
 
     # People
 
@@ -226,6 +226,21 @@ class Setting:
                     text="I don't remove allergies or people from chat, so a slip can't undo one. Change them in What Genie remembers.",
                     open="memory",
                 )
+
+    # Friends
+
+    def group(self):
+        """Only opens the panel. The host creates the link with a button."""
+        t = nlu.clean(self.turn.text).rstrip(".!? ")
+        if self.asking:
+            if not re.search(r"\bgroup (?:order|cart)|\b(?:with|invite) (?:my |our )?friends\b", t):  # fmt: skip
+                return None
+            return rules.Reply(text="Pick a restaurant, then press Order with friends in its menu or in your cart. You get a link to share. Friends add their own dishes, I check each person's diet and allergies, and only you can place the order.")  # fmt: skip
+        if not nlu.full(nlu.GROUP, t):
+            return None
+        if self.account.sharing() or self.account.holding():
+            return rules.Reply(text="Here is your group order. Share the link and your friends can add their own dishes.", open="group")  # fmt: skip
+        return rules.Reply(text="Pick a restaurant first. Open its menu and press Order with friends.", suggest=["Show me restaurants"])  # fmt: skip
 
     # Places
 

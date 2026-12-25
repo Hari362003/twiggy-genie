@@ -1,6 +1,7 @@
 """Drives the real page in Chromium and checks the saved carts and orders behind it."""
 
 import os
+import re
 import secrets
 import sys
 from pathlib import Path
@@ -156,6 +157,93 @@ def check(browser, w, h):
     print("Browser passed", w, h)
 
 
+def group(browser):
+    """A host on a laptop and two friends on phones, each in a separate browser profile."""
+    base, errors = os.environ["BASE_URL"], []
+
+    def visitor(w, h):
+        page = browser.new_context(viewport=dict(width=w, height=h)).new_page()
+        page.set_default_timeout(15_000)
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        return page
+
+    def fits(page, name):
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"), name
+        if SHOTS:
+            page.screenshot(path=Path(SHOTS) / f"group-{name}.png")
+
+    host = visitor(1440, 900)
+    host.goto(base)
+    host.click("#guest")
+    host.locator("#location [data-close]").first.click()
+    host.locator("#near .card-main").first.click()
+    host.locator("#menu-list .add").first.click()
+    expect(host.locator("#menu-list .stepper").first).to_be_visible()
+    host.click("#menu-group")
+    host.fill("#host", "Hari")
+    host.click("#group-start")
+    expect(host.locator("#link")).to_have_value(re.compile("/join/"))
+    fits(host, "link")
+    link = host.input_value("#link")
+    host.locator("#group-dialog [data-close]").click()
+
+    def join(name, diet, allergy=""):
+        page = visitor(390, 844)
+        page.goto(link)
+        expect(page.locator("#invite-title")).to_have_text("Order with Hari")
+        page.fill("#name", name)
+        page.select_option("#diet", diet)
+        if allergy:
+            page.check(f"#allergies [value={allergy}]")
+        fits(page, "join")
+        page.click("#enter")
+        expect(page.locator("#who")).to_have_text(name)
+        return page
+
+    asha, ravi = join("Asha", "nonveg"), join("Ravi", "veg", "dairy")
+    listed = ravi.locator("#menu-list").inner_text()
+    assert "Non-veg" not in listed and "dairy" not in listed, listed
+    dish = asha.locator("#menu-list .dish-name").first.text_content()
+    asha.locator("#menu-list .add").first.click()
+    expect(asha.locator("#mine")).to_contain_text(dish)
+    asha.locator("#mine .step").last.click()
+    expect(asha.locator("#mine")).to_contain_text("2 × " + dish)
+    fits(asha, "friend")
+    # Everyone sees it without reloading.
+    expect(host.locator("#group")).to_contain_text("2 × " + dish)
+    expect(ravi.locator("#others")).to_contain_text("Asha: 2 × " + dish)
+    asha.reload()
+    expect(asha.locator("#mine")).to_contain_text("2 × " + dish)
+
+    # A friend's change closes an open checkout on the host's screen.
+    host.click("#checkout")
+    expect(host.locator(".pay").last).to_contain_text(dish + " for Asha")
+    fits(host, "checkout")
+    ravi.locator("#menu-list .add").first.click()
+    expect(host.locator(".pay.old")).to_have_count(1)
+    expect(host.locator("#feed")).to_contain_text("Check the order again")
+    expect(host.locator("#tracking")).to_be_hidden()
+    fits(host, "host")
+    host.click("#checkout")
+    pay = host.locator(".pay:not(.old)")
+    expect(pay).to_contain_text("for Ravi")
+    pay.locator(".primary").click()
+    expect(host.locator("#activity")).to_have_text("")
+    again = host.locator(".pay:not(.old) .primary")
+    if again.count():  # Above the guest budget, so a second yes is asked for.
+        expect(host.locator("#tracking")).to_be_hidden()
+        again.click()
+    expect(host.locator("#tracking")).to_contain_text("Placed")
+    expect(asha.locator("#banner")).to_contain_text("Hari placed the order")
+    expect(asha.locator("#menu-list .add")).to_have_count(0)
+    fits(asha, "placed")
+    late = visitor(390, 844)
+    late.goto(link)
+    expect(late.locator("#invite-title")).to_have_text("This order has been placed")
+    assert not errors, errors
+    print("Browser passed group")
+
+
 with sync_playwright() as pw:
     chrome = pw.chromium.launch(
         executable_path=os.getenv("CHROMIUM"), args=["--no-sandbox", "--disable-gpu"]
@@ -163,4 +251,6 @@ with sync_playwright() as pw:
     for name, size in {"desktop": (1440, 900), "phone": (390, 844)}.items():
         if name in (sys.argv[1:] or [name]):
             check(chrome, *size)
+    if "group" in (sys.argv[1:] or ["group"]):
+        group(chrome)
     chrome.close()

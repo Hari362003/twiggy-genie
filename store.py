@@ -38,6 +38,9 @@ def init():
   CREATE INDEX IF NOT EXISTS history ON orders(uid,placed);
   CREATE TABLE IF NOT EXISTS carts(uid INTEGER REFERENCES users,number INTEGER,lines TEXT NOT NULL,people TEXT NOT NULL,limits TEXT NOT NULL,PRIMARY KEY(uid,number));
   CREATE TABLE IF NOT EXISTS people(uid INTEGER REFERENCES users,name TEXT COLLATE NOCASE,diet TEXT NOT NULL,allergens TEXT NOT NULL,PRIMARY KEY(uid,name));
+  CREATE TABLE IF NOT EXISTS groups(code TEXT PRIMARY KEY,uid INTEGER REFERENCES users,number INTEGER,restaurant_id TEXT NOT NULL,host TEXT NOT NULL,expires REAL,state TEXT NOT NULL,order_id TEXT);
+  CREATE UNIQUE INDEX IF NOT EXISTS sharing ON groups(uid,number) WHERE state IN ('open','closed');
+  CREATE TABLE IF NOT EXISTS friends(id INTEGER PRIMARY KEY AUTOINCREMENT,code TEXT REFERENCES groups,hash TEXT UNIQUE,name TEXT COLLATE NOCASE,diet TEXT NOT NULL,allergens TEXT NOT NULL,lines TEXT NOT NULL,UNIQUE(code,name));
   CREATE TABLE IF NOT EXISTS places(uid INTEGER REFERENCES users,label TEXT COLLATE NOCASE,city TEXT NOT NULL,address TEXT NOT NULL,lat REAL,lng REAL,PRIMARY KEY(uid,label));
   """)
         # An older database kept a single cart on the user row.
@@ -99,6 +102,37 @@ def identify(token):
 
 
 @dataclass
+class Friend:
+    """Someone who joined by link. Their dishes are checked against their own diet and allergies."""
+
+    id: int
+    name: str
+    diet: str
+    allergens: list[str]
+    lines: dict[str, int]
+
+    def eats(self, p):
+        """The host's delivery point with this friend's food rules."""
+        return p.model_copy(update={"diet": self.diet, "allergens": self.allergens})
+
+
+@dataclass
+class Group:
+    """A cart shared by link. It stays with one restaurant."""
+
+    code: str
+    restaurant_id: str
+    host: str
+    expires: float
+    state: str  # open or closed while the cart is waiting, then placed or ended.
+    friends: list[Friend] = field(default_factory=list)
+
+    @property
+    def open(self):
+        return self.state == "open" and time.time() < self.expires
+
+
+@dataclass
 class Cart:
     """One basket: one restaurant, the people who will eat it, and the limits stated for it."""
 
@@ -106,6 +140,24 @@ class Cart:
     lines: dict[str, int] = field(default_factory=dict)
     people: list[str] = field(default_factory=list)  # Empty means the account holder.
     limits: dict = field(default_factory=dict)
+    group: Group | None = None
+
+    def servings(self):
+        """Every (dish, quantity, friend). The account holder's own dishes have no friend."""
+        for key, n in self.lines.items():
+            yield key, n, None
+        for friend in self.group.friends if self.group else ():
+            for key, n in friend.lines.items():
+                yield key, n, friend
+
+    @property
+    def count(self):
+        return sum(n for _, n, _ in self.servings())
+
+    @property
+    def busy(self):
+        """In use, so its number cannot be given to another order."""
+        return bool(self.lines or self.group)
 
 
 def profile(db, uid):
@@ -121,14 +173,37 @@ def people(db, uid):
     }
 
 
+def friends(db, code):
+    rows = db.execute("SELECT * FROM friends WHERE code=? ORDER BY id", (code,))
+    return [
+        Friend(
+            r["id"], r["name"], r["diet"], *(json.loads(r[k]) for k in ("allergens", "lines"))
+        )
+        for r in rows
+    ]  # fmt: skip
+
+
+def group(db, row):
+    return Group(
+        *(row[k] for k in ("code", "restaurant_id", "host", "expires", "state")),
+        friends(db, row["code"]),
+    )
+
+
 def carts(db, uid):
     rows = db.execute("SELECT * FROM carts WHERE uid=? ORDER BY number", (uid,))
-    return {
+    found = {
         r["number"]: Cart(
             r["number"], *(json.loads(r[k]) for k in ("lines", "people", "limits"))
         )
         for r in rows
     }
+    shared = db.execute(
+        "SELECT * FROM groups WHERE uid=? AND state IN ('open','closed')", (uid,)
+    )
+    for r in shared.fetchall():
+        found.setdefault(r["number"], Cart(r["number"])).group = group(db, r)
+    return dict(sorted(found.items()))
 
 
 def eater(db, uid, cart):
