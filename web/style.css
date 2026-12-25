@@ -34,6 +34,9 @@ fieldset {
   line-height: 1.45;
   text-align: center;
 }
+.note a {
+  color: inherit;
+}
 
 header {
   display: flex;

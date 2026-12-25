@@ -17,6 +17,7 @@ import commerce
 import context
 import groups
 import places
+import report
 import store
 from account import GUEST, Account, Person, Place, locate
 from domain import PolicyError, Profile, dishes, search
@@ -115,6 +116,12 @@ def eval_config():
         "compact": os.getenv("LLM_COMPACT") == "1",
         "guided": os.getenv("LLM_GUIDED") == "1",
     }
+
+
+@app.get("/eval-results")
+def eval_results():
+    """The saved evaluation runs, each measured separately. Needs no account."""
+    return report.runs()
 
 
 @app.get("/healthz")
@@ -375,6 +382,11 @@ def login_page():
 @app.get("/join/{code}", include_in_schema=False)
 def join_page(code: str):
     return FileResponse("web/join.html")
+
+
+@app.get("/evaluation", include_in_schema=False)
+def evaluation_page():
+    return FileResponse("web/evaluation.html")
 
 
 app.mount("/", StaticFiles(directory="web", html=True))

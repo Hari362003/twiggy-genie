@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Evaluation results · Twiggy Genie</title>
+    <link rel="icon" href="/brand/favicon.svg" type="image/svg+xml" />
+    <link rel="alternate icon" href="/brand/favicon-32.png" />
+    <link rel="apple-touch-icon" href="/brand/apple-touch-icon.png" />
+    <meta name="theme-color" content="#4a1545" />
+    <link rel="stylesheet" href="/tokens.css" />
+    <link rel="stylesheet" href="/components.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/evaluation.css" />
+  </head>
+  <body>
+    <header>
+      <a href="/" class="brand"><img src="/brand/logo-on-dark.svg" alt="Twiggy Genie" /></a>
+      <div><a href="/" class="btn">Open Genie</a></div>
+    </header>
+    <main class="results">
+      <h1>How Genie handled 40 test requests</h1>
+      <p class="lead">
+        After each request, the grader reads the saved cart and order to see what Genie
+        actually did.
+      </p>
+      <p id="error" class="error" role="alert"></p>
+      <div id="runs" class="runs"></div>
+
+      <section class="panel" id="cases" hidden>
+        <h2>Every request</h2>
+        <nav class="tabs" id="pick" aria-label="Test run"></nav>
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Request</th>
+              <th scope="col">Result</th>
+              <th scope="col" class="num">Tool calls</th>
+              <th scope="col" class="num">Time</th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </section>
+
+      <section class="panel" id="about" hidden>
+        <h2>How to read these numbers</h2>
+        <ul>
+          <li>
+            <strong>No matching dish.</strong> These requests ask for something that no
+            restaurant in the test data offers. Genie said so and added nothing. They are
+            not counted as completed.
+          </li>
+          <li>
+            <strong>Rule violations.</strong> The grader looks for dishes that break the diet
+            or allergies, closed restaurants, totals over a stated price limit, and orders
+            placed without a yes.
+          </li>
+          <li>
+            <strong>Times can't be compared between the two runs.</strong> Gemini was timed
+            from a browser on the live site. The rules were timed on a test machine, and
+            that time includes the grader's own checks.
+          </li>
+          <li>
+            <strong>This is our own grader.</strong> Genie was built with these 40 requests
+            in view, so new requests may score lower.
+          </li>
+        </ul>
+      </section>
+    </main>
+    <script src="/ui.js"></script>
+    <script src="/evaluation.js"></script>
+  </body>
+</html>

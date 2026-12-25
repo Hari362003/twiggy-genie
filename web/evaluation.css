@@ -1,0 +1,192 @@
+/* The evaluation page. Shared parts live in components.css and style.css. */
+header a.btn {
+  text-decoration: none;
+}
+.results {
+  max-width: 1220px;
+  margin: var(--space-8) auto;
+  padding: 0 20px;
+}
+.results h1 {
+  font-size: clamp(30px, 4vw, 46px);
+  line-height: 1.1;
+  letter-spacing: -0.5px;
+}
+.results h2 {
+  font-size: 22px;
+  line-height: 1.2;
+}
+.lead {
+  max-width: 75ch;
+  margin: var(--space-2) 0 var(--space-6);
+}
+.runs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  gap: var(--space-6);
+}
+.panel {
+  padding: var(--space-6);
+  border-radius: var(--radius-lg);
+  background: var(--rice);
+  box-shadow: var(--shadow-card);
+}
+.results > .panel {
+  margin-top: var(--space-6);
+}
+.panel h3 {
+  margin: var(--space-6) 0 var(--space-2);
+  font: 600 16px/1.4 var(--font-body);
+}
+.score {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-3);
+  margin: var(--space-4) 0;
+}
+.score strong {
+  font: 700 56px/1 var(--font-body);
+  letter-spacing: -1px;
+}
+.panel dl {
+  margin: 0;
+}
+.panel dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: 10px 0;
+  border-top: 1px solid var(--steel-300);
+}
+.panel dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+}
+.outcomes {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.outcomes li {
+  display: grid;
+  grid-template-columns: 190px 1fr 24px;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: 15px;
+}
+.outcomes .n {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.bar {
+  height: 10px;
+  border-radius: 4px;
+  background: var(--steel-100);
+}
+.bar i {
+  display: block;
+  height: 100%;
+  border-radius: 0 4px 4px 0;
+  background: var(--brinjal);
+}
+.bar.none i {
+  background: var(--steel-500);
+}
+.bar.bad i {
+  background: var(--chilli);
+}
+.aside {
+  margin: var(--space-4) 0 0;
+  padding: 12px 16px;
+  border-radius: var(--radius-md);
+  background: var(--turmeric-100);
+  font-size: 15px;
+}
+#pick {
+  max-width: 460px;
+  margin: var(--space-3) 0 var(--space-4);
+}
+.panel table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+.panel th {
+  color: var(--masala);
+  font-weight: 600;
+  text-align: left;
+}
+.panel th,
+.panel td {
+  padding: 10px var(--space-3) 10px 0;
+  border-bottom: 1px solid var(--steel-300);
+  vertical-align: top;
+}
+.panel td strong,
+.panel td .facts {
+  display: block;
+  font-weight: 400;
+}
+.panel td strong {
+  font-weight: 600;
+}
+.panel .num {
+  padding-right: 0;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+.outcome.bad {
+  color: var(--chilli);
+  font-weight: 600;
+}
+#about ul {
+  display: grid;
+  gap: var(--space-3);
+  max-width: 75ch;
+  margin: var(--space-3) 0 0;
+  padding-left: 20px;
+}
+@media (max-width: 800px) {
+  .results {
+    margin: var(--space-6) auto;
+    padding: 0 12px;
+  }
+  .panel {
+    padding: var(--space-4);
+  }
+  .outcomes li {
+    grid-template-columns: 172px 1fr 22px;
+    gap: var(--space-2);
+  }
+  /* Each request becomes a block: the words first, then its result line. */
+  .panel thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .panel tr {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    gap: var(--space-1) var(--space-4);
+    padding: 10px 0;
+    border-bottom: 1px solid var(--steel-300);
+  }
+  .panel td {
+    padding: 0;
+    border: 0;
+  }
+  .panel td:first-child {
+    grid-column: 1 / -1;
+  }
+  .panel td:nth-child(3)::after {
+    content: " calls";
+  }
+}

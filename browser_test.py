@@ -244,6 +244,36 @@ def group(browser):
     print("Browser passed group")
 
 
+def evaluation(browser):
+    """The results page shows each run's own numbers and fits a phone."""
+    for w, h in [(1440, 900), (390, 844)]:
+        page = browser.new_page(viewport=dict(width=w, height=h))
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        with page.expect_response("**/eval-results") as reply:
+            page.goto(os.environ["BASE_URL"] + "/evaluation")
+        runs = reply.value.json()
+        assert set(runs) == {"gemini", "rules"}, set(runs)
+        for name, run in runs.items():
+            box = page.locator("#run-" + name)
+            expect(box.locator(".score strong")).to_have_text(
+                f"{run['success']}/{run['evaluated']}"
+            )
+            expect(box.locator("dd").first).to_have_text(str(run["violations"]))
+        expect(page.locator("#run-gemini")).to_contain_text("without calling Gemini")
+        expect(page.locator("#run-rules")).not_to_contain_text("without calling Gemini")
+        for name, title in {"rules": "Rules only", "gemini": "Real Gemini"}.items():
+            page.locator("#pick button", has_text=title).click()
+            expect(page.locator("#rows tr")).to_have_count(runs[name]["evaluated"])
+        fits = page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+        assert fits, f"evaluation {w}"
+        if SHOTS:
+            page.screenshot(path=Path(SHOTS) / f"evaluation-{w}.png", full_page=True)
+        assert not errors, errors
+        page.close()
+    print("Browser passed evaluation")
+
+
 with sync_playwright() as pw:
     chrome = pw.chromium.launch(
         executable_path=os.getenv("CHROMIUM"), args=["--no-sandbox", "--disable-gpu"]
@@ -253,4 +283,6 @@ with sync_playwright() as pw:
             check(chrome, *size)
     if "group" in (sys.argv[1:] or ["group"]):
         group(chrome)
+    if "evaluation" in (sys.argv[1:] or ["evaluation"]):
+        evaluation(chrome)
     chrome.close()

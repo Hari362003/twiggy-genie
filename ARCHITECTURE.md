@@ -37,6 +37,7 @@ flowchart TD
 | quota.py | Limits request starts per minute and allows one retry. Live chats give up quickly, evaluations wait. |
 | connection.py | HTTP client, proxy support, connection check and error text without secrets. |
 | planner.py | Discovers MCP tools, constructs provider requests, validates JSON arguments and feeds observations back to the model. |
+| report.py | Measures each saved evaluation run for the /evaluation page. |
 | app.py | Authentication middleware, HTTP handlers, server lifecycle and event streams. |
 | web/ | DOM rendering, per-tab session, speech controls, order updates and user approval. Text uses textContent. |
 | verify.py | A temporary server and database for each suite, four at a time. |
