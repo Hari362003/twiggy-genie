@@ -6,6 +6,11 @@ Genie has restaurant cards, up to five carts, a checkout with a demo payment ste
 
 A simulated food ordering assistant for the AI Engineer placement brief. The browser agent and external MCP clients share eight typed tools. The included data contains 120 restaurants, 3,000 dishes and 40 evaluation requests in six cities. No real money or deliveries are involved.
 
+**Live demo:** https://twiggy-genie-production-294beb98.up.railway.app  
+**MCP endpoint:** https://twiggy-genie-production-294beb98.up.railway.app/mcp (streamable HTTP, bearer token required)
+
+Get a guest token for the MCP endpoint by POSTing a profile such as `{"city": "Bengaluru", "diet": "veg"}` to /api/eval/token. The demo runs on a free plan, so the first visit after a quiet spell can be slow.
+
 ## Run on Windows
 
 Extract the archive and open PowerShell inside the folder containing app.py. Use a fresh Python 3.12 environment. No API key or separate database server is needed for the default mode.
@@ -187,6 +192,34 @@ Time covers the chat turns, approvals and verification reads. It excludes accoun
 
 This grader was written for this project. It is not the organizer's hidden test. The parser was developed with these 40 intents visible, so treat the score as a regression check and not as a measure of general language ability.
 
+### Real model results
+
+Gemini 3.5 Flash-Lite, the same 40 intents, run on the live site on 25 December 2026. The rules backup was off, but deterministic code still handles some steps, such as checkout and the final yes. Source: evaluation-gemini.json.
+
+| Measure | Gemini 3.5 Flash-Lite |
+| --- | ---: |
+| Task success | 35/40 (87.5%) |
+| Ordered after checkout and a yes | 17 |
+| Asked again above ₹2,000, then ordered | 1 |
+| Expected refusals or alternatives | 11 |
+| Expected clarifying questions | 6 |
+| Not available in the dataset | 5 |
+| Detected constraint violations | 0 |
+| Mean MCP calls per case | 6.0 |
+| Median time per case | 1.4 s |
+| Mean time per case | 3.0 s |
+| Model requests | 47 |
+| Tokens | 40,393 in, 1,286 out |
+| Model spend | $0 on the free tier, about $0.015 at paid rates |
+
+**Six of the 40 did not use Gemini.** Vague requests (cases 4, 11, 18, 25, 32 and 39) are answered by the app's rules with a clarifying question. The other 34 used the model.
+
+The five cases not counted as success are the same as in the rules run: the dataset has no qualifying dish.
+
+An earlier run the same day scored 33/40. Its misses were then fixed in the app and all 40 cases were run again, so this score is a regression check on known requests and not a measure of unseen ones. Paid rates are $0.30 per million input tokens and $2.50 per million output tokens.
+
+The run used a browser port of evaluate.py. gemini-3.8-flash, the default model, was not scored: on the free tier it returned HTTP 503 or did not answer.
+
 ## Sign in
 
 A new visitor lands on /login. They can sign in, create an account with address, diet, budget and allergies, or choose **Continue as guest**. Accounts keep their profile, people, places, carts and orders. Guest mode lasts for the browser tab and needs the evaluation token endpoint, so it stops working if EVAL_ENABLED=0. There is no email verification or password reset.
@@ -220,7 +253,7 @@ python evaluate.py --resume evaluation-llm.json
 
 Only missing cases and cases that ended in HTTP 429 or 503 run again. Reports from another model, provider or agent version are refused. Use --output NAME.json for a separate report. Set INPUT_USD_PER_M and OUTPUT_USD_PER_M to the provider rates for estimated inference costs. Missing rates or missing token usage give a null cost. For this local model both rates were zero. The agent aggregates token counts across tool-loop steps.
 
-See MODEL_RESULTS.md for the two live experiments and their different scopes.
+See MODEL_RESULTS.md for two earlier experiments with a small local model and their different scopes.
 
 ## Deployment
 
@@ -231,6 +264,8 @@ docker build -t twiggy-genie .
 docker run --rm -p 127.0.0.1:8000:8000 -v twiggy-data:/data twiggy-genie
 ```
 
-render.yaml is a blueprint for Render: push the repository, create a Blueprint and select it. The server reads PORT and accepts the public hostname that Render, Railway or Fly announces. On any other host set PUBLIC_HOST to the exact external host, or /mcp answers 421. Disable proxy buffering for streams. The free Render plan has no persistent disk, so data resets on redeploy. MCP_URL is the server's internal MCP URL and defaults to the local port. Set STRICT_BUDGET=1 to refuse carts over the profile budget instead of asking again. Keep one application instance and persistent storage. STEP_SECONDS defaults to 30. TWIGGY_DB defaults to twiggy.db outside Docker. EVAL_ENABLED=0 disables guest provisioning and the required test endpoint. Keep it enabled for placement evaluation. Protect exposed deployments with request limits and quotas, especially before attaching a paid key. Keep secrets outside Git.
+The live demo runs on Railway from the Dockerfile, with a volume mounted at /data, RAILWAY_RUN_UID=0 so the app can write to it, GEMINI_API_KEY, and LLM_MODEL=gemini-3.5-flash-lite. Accounts and orders were still there after a redeploy. Generate the public domain first and then redeploy, or /mcp answers 421.
 
-The Dockerfile and CI workflow are supplied for deployment. The image build was not run here because the base image registry was unreachable; the same start command was run directly with a simulated Render hostname. Public hosting, a public GitHub submission and the organizer's 15 hidden tests are unverified. Check dataset redistribution terms before publishing. See ARCHITECTURE.md for design and limitations.
+render.yaml is an untested blueprint for Render: push the repository, create a Blueprint and select it. The server reads PORT and accepts the public hostname that Render, Railway or Fly announces. On any other host set PUBLIC_HOST to the exact external host, or /mcp answers 421. Disable proxy buffering for streams. The free Render plan has no persistent disk, so data resets on redeploy. MCP_URL is the server's internal MCP URL and defaults to the local port. Set STRICT_BUDGET=1 to refuse carts over the profile budget instead of asking again. Keep one application instance and persistent storage. STEP_SECONDS defaults to 30. TWIGGY_DB defaults to twiggy.db outside Docker. EVAL_ENABLED=0 disables guest provisioning and the required test endpoint. Keep it enabled for placement evaluation. Protect exposed deployments with request limits and quotas, especially before attaching a paid key. Keep secrets outside Git.
+
+The Dockerfile and CI workflow are supplied for deployment. Railway builds and runs the image, and an order was placed through the public /mcp endpoint. The organizer's 15 hidden tests are unverified. Check dataset redistribution terms before publishing. See ARCHITECTURE.md for design and limitations.
