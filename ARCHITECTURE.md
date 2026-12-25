@@ -1,0 +1,109 @@
+# Twiggy Genie design and walkthrough
+
+## Runtime boundaries
+
+The project is a modular monolith for a single host. A real HTTP boundary separates the agent from the tools. Keeping commerce writes in one SQLite transaction makes double checkout and stale previews straightforward to test. A catalogue scan is reasonable at 3,000 dishes. This design assumes low write contention.
+
+```mermaid
+flowchart TD
+    UI[Browser] -->|NDJSON chat| Agent[Genie controller]
+    UI -->|Cart and SSE| API[FastAPI]
+    Agent <-->|Tool choices and results| Model[Local or hosted LLM]
+    Agent -->|Official MCP client| MCP[Streamable HTTP server]
+    External[External MCP client] --> MCP
+    MCP --> Service[Commerce services]
+    API --> Service
+    Service --> Rules[Catalogue and policy]
+    Service --> Store[(SQLite)]
+```
+
+### Low-level responsibilities
+
+| Module | Responsibility and contract |
+| --- | --- |
+| domain.py | Pydantic Profile, Item, Order and Result. Pure eligibility, distance, catalogue search and item projection. |
+| store.py | Tables and the upgrade from V7 databases. Per-request database connections, transaction scope, password verification, session issuance and lookup. |
+| account.py | One user's profile, people, carts, limits, saved places and learned tastes. |
+| context.py | Runs first in every chat turn. Settles who the food is for, where it goes and which cart is meant. Parses the user's own words only. |
+| cards.py | Groups dishes into restaurant cards. |
+| places.py | Areas and coordinates in the six cities. |
+| commerce.py | Cart updates, checkout, cancellation, lifecycle and shared operation dispatch. A failed operation rolls back before returning an error. |
+| gateway.py | MCP schemas, descriptions and identity propagation. Gets the user from authenticated request state. |
+| nlu.py | Pure English and Hinglish parser. Cuts prices, times, ratings and restaurant names out of the text first, so any remaining number is a quantity. Dish vocabulary comes from the catalogue. |
+| rules.py | Conversation controller: approvals, cart edits, swaps, multi-dish orders, lists and alternatives. All actions use an injected tool caller. |
+| agent.py | MCP client session, event stream and trace lines. Routes fixed commands to rules.py in every mode, and other text to rules.py or the LLM planner. |
+| providers.py, gemini_api.py | Translate the internal tool loop to each provider's format. Signed model content is replayed unchanged within a turn. |
+| quota.py | Limits request starts per minute and allows one retry. Live chats give up quickly, evaluations wait. |
+| connection.py | HTTP client, proxy support, connection check and error text without secrets. |
+| planner.py | Discovers MCP tools, constructs provider requests, validates JSON arguments and feeds observations back to the model. |
+| app.py | Authentication middleware, HTTP handlers, server lifecycle and event streams. |
+| web/ | DOM rendering, per-tab session, speech controls, order updates and user approval. Text uses textContent. |
+| verify.py | A temporary server and database for each suite, four at a time. |
+
+## Model execution
+
+1. The controller intercepts explicit approval, decline, checkout, cancellation, clearing and reorder commands. A model cannot mint approval or submit a purchase. Other requests in LLM mode discover the server schemas over MCP.
+2. The model chooses among search, menu, cart inspection, edit, preview and status tools. Recognized browsing requests hide edits. Arbitrary free text can be ambiguous, so this classifier is best effort. Calls are sequential. The executor rejects unknown names, extra fields, malformed JSON, duplicate requests and unseen dish IDs.
+3. The executor intersects recognized constraints with the model filters. Profile rules are always checked by commerce. The optional max_total field applies the recognized request cap during the SQLite write transaction.
+4. Search observations contain projected dish fields. The model can call another tool or answer with a clarification. The first successful cart mutation ends the loop with the saved cart or an empty-cart message. Multiple additions require separate turns. Purchase and cancellation tools are never advertised to the model.
+5. Each turn has a six-decision limit and 120-second execution deadline (540 seconds in patient evaluation runs). Failure does not trigger an automatic purchase or an automatic retry of a cart edit. If a connection drops during an edit, inspect the current cart before resubmitting.
+
+The regular loop uses native function calls. Compact mode simplifies the MCP schemas and normalizes search keywords for smaller models. Guided selection is a separate optional path. It sends matching choices and a JSON schema containing only valid IDs and NONE. A second validation checks the response before generating an edit. A structured choice can still be a poor recommendation. The preview is built from the saved cart, never generated by the LLM.
+
+The first search uses the dish, cuisine or restaurant that the parser clearly found, and a stated quantity overrides the model's. If that search is empty, the model turn ends and the controller offers one alternative that the user can accept, so nothing is substituted silently. If a provider returns several tool calls, only the first runs. Provider metadata on that call is returned unchanged. A provider failure before any cart change goes to the labelled rules backup.
+
+## Order of checks in a chat turn
+
+1. context.py answers a pending question such as what Mom eats, then handles location, cart numbers and people.
+2. New allergies are saved to the profile, or to the person they were said about. Conflicting cart lines are removed and any confirmation id is cancelled.
+3. Negated clauses are dropped. Questions take a read-only path.
+4. Fixed commands run. Approval, cancelling and clearing match a whole clause, not a keyword.
+5. Clear edits run in rules.py. Everything else goes to rules.py or the model.
+
+Stated limits (price, exclusions) are saved with the cart in SQLite. commerce.py checks them against the whole cart in the same transaction on every write, preview and purchase, in rules and model mode alike. A preview that breaks one gets no confirmation id. A new search with a different limit opens a new cart instead of changing an old one.
+
+A request fills a cart and stops. Checkout is a separate step, so a misread sentence cannot get further than a cart.
+
+## Carts, people and places
+
+* carts has one row per user and number (1 to 5) with its lines, people and limits. A cart holds one restaurant. users.active is the current cart and users.ticket_cart is the cart that the open preview belongs to, so a ticket for Cart 1 cannot place Cart 2.
+* people has a diet and allergies per name. The effective eater of a cart is the union of allergies and the strictest diet of everyone it is for. A person whose diet is unknown counts as vegetarian until the user answers.
+* Memory has two layers. Diet and allergies are exact facts and decide what is allowed. Tastes are weighted counts over past orders and only sort suggestions. No model is trained, because a wrong guess about an allergy is not acceptable.
+* An allergy the user states about themselves goes to their own profile and never loosens or tightens a cart that is only for someone else.
+* places stores saved addresses. A location change revokes any open preview. A cart from another city stays saved, on hold, and cannot be placed.
+* payment_method and payment_status are stored on the order. payment_status is always SIMULATED.
+
+## State and invariants
+
+* users stores one validated profile. Carts are keyed by dish ID. Session rows hold a SHA-256 digest of a random bearer token and a one-day expiry. Passwords use scrypt with individual salts. The session user is the only owner identifier accepted by commerce.
+* Restaurants and dishes are read from the supplied JSON files. Search intersects profile constraints with request filters. Descriptions never enter the planner, the output schema or the checkout path. A synthetic description claiming authorization has no effect.
+* Eligibility uses the dataset's veg_type, jain_friendly and allergen fields. An eggetarian can buy egg and veg dishes. A Jain profile needs both vegetarian and Jain-friendly flags. Common words such as lactose, wheat, cashew and prawns map to catalogue labels. Allergies the data cannot check, such as sesame, are rejected instead of silently ignored. The data cannot establish cross-contact safety. This simulator cannot verify actual ingredients.
+* Travel time is the ceiling of Haversine distance divided by 30 km/h, converted to minutes. Add dish preparation time and use the slowest item in a single-restaurant cart. The supplied is_open flag controls availability. Address text comes only from the profile, is shown in the preview and is stored on the order. Optional coordinates set the ETA. Without coordinates Genie uses the city centre. There is no geocoder. Known areas and the browser's own location supply coordinates.
+* The profile budget is a default. A cart above it, or above ₹2,000, needs two approvals. A limit stated in chat is a hard cap for that basket. STRICT_BUDGET=1 turns the profile budget into a hard cap. Cart edits and preview revalidate the full cart. A replacement is applied in memory and saved only after validation. Changing the profile removes only the dishes that no longer fit. Quantities are integers from 1 to 99. All prices are integer rupees.
+* Orders contain a snapshot of item details and totals, an owner, placement timestamp and cancellation flag. Status is derived from elapsed time. Every 30 seconds the simulator advances through PLACED, ACCEPTED, PREPARING, OUT_FOR_DELIVERY and DELIVERED. Cancellation is allowed only in the first two states. SSE polls the open orders every two seconds while active.
+
+## Checkout protocol
+
+```mermaid
+flowchart TD
+    A[Cart edited] --> B[Invalidate old ID]
+    B --> C[Generate five-minute preview]
+    C --> D{Explicit yes?}
+    D -->|No| E[Leave cart unchanged]
+    D -->|Yes| F{Valid ID and current cart?}
+    F -->|No| G[Reject and request preview]
+    F -->|Yes| H{Above ₹2000 or budget, and first approval?}
+    H -->|Yes| I[Record first approval]
+    I --> D
+    H -->|No| J[Save order and consume ID]
+```
+
+A preview replaces the previous ID. The ID and its expiry belong to the authenticated user's row. Any cart mutation resets the ID and the extra-approval flag. Checkout obtains a SQLite write lock with BEGIN IMMEDIATE, revalidates current eligibility and total, checks expiry and consumes the ticket in the same transaction as order insertion. Two competing ordinary submissions yield one order. The second requester sees an invalid ticket. Expired or stale previews require a new preview.
+
+Genie asks one question for an underspecified request. A clear request uses search and a cart edit. The preview comes at checkout. A standalone yes can invoke checkout only with a supplied ticket. The browser discards its ticket on refusal. External clients are responsible for displaying the preview and collecting consent. The server can verify the ID and call sequence, but cannot establish that a human clicked twice. Above ₹2,000 or the profile budget, the first approval fails explicitly and rotates the ticket without extending expiry. A retry of the original request is rejected. Clients must display the extra confirmation and pass the second ID after a fresh approval. A production payment flow should use separate signed human approval events and retry deduplication.
+
+## Evaluation and limitations
+
+The sample file has 40 cases with repeated templates. The grader uses the supplied outcomes and independently inspects cart contents, confirmed orders and timing. It separates requests the catalogue cannot satisfy from requests the agent missed. The system suite also tests D0001 at ₹343 times six, with a ₹5,000 cap. A first submission must leave order history empty. Only the second succeeds.
+
+The browser carries up to three previous exchanges and the first cart search for follow-up constraints. These are client-provided context, never proof of approval. Reloading resets that context. Persistent profile policy still applies. Free-form language and long multi-turn constraints can exceed the parser's coverage. My usual repeats the most frequent basket among the last 20 orders. Lists and alternatives are echoed back by the browser as offers. They carry no authority because commerce validates each dish again. The automated model-control tests script provider replies over a real MCP connection. The separate local benchmark uses real model weights. A guest can provision test profiles while the evaluation route is enabled. Disable this outside assessment and add throttling, session management, monitoring and deployment-specific controls before wider use. For larger deployments move state to PostgreSQL with row locks, index searchable attributes and replace per-client polling with event fan-out.

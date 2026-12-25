@@ -1,0 +1,243 @@
+== test_providers
+test_anthropic_replays_one_call (test_providers.Providers.test_anthropic_replays_one_call) ... ok
+test_backoff (test_providers.Providers.test_backoff) ... ok
+test_baseline_ignores_stored_keys (test_providers.Providers.test_baseline_ignores_stored_keys) ... Genie mode: baseline 
+ok
+test_daily (test_providers.Providers.test_daily) ... ok
+test_key_isolation (test_providers.Providers.test_key_isolation) ... Provider endpoint: https://example.invalid/v1/chat/completions
+Genie mode: custom gemini-test
+Provider endpoint: https://api.groq.com/openai/v1/chat/completions
+Genie mode: groq gemini-test
+Provider endpoint: https://api.deepseek.com/chat/completions
+Genie mode: deepseek gemini-test
+Provider endpoint: https://openrouter.ai/api/v1/chat/completions
+Genie mode: openrouter gemini-test
+Provider endpoint: https://api.mistral.ai/v1/chat/completions
+Genie mode: mistral gemini-test
+Provider endpoint: https://api.anthropic.com/v1/messages
+Genie mode: anthropic gemini-test
+Provider endpoint: https://generativelanguage.googleapis.com/v1beta/models/gemini-test:generateContent
+Genie mode: gemini gemini-test
+Provider endpoint: https://api.openai.com/v1/chat/completions
+Genie mode: openai gemini-test
+ok
+test_native_messages (test_providers.Providers.test_native_messages) ... ok
+test_pacing_allows_a_burst_then_waits (test_providers.Providers.test_pacing_allows_a_burst_then_waits) ... ok
+test_resume (test_providers.Providers.test_resume) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.077s
+
+OK
+
+== test_system
+test_allergen_and_diet (test_system.System.test_allergen_and_diet) ... ok
+test_atomic_swap (test_system.System.test_atomic_swap) ... ok
+test_auth (test_system.System.test_auth) ... ok
+test_bad_quantity (test_system.System.test_bad_quantity) ... ok
+test_budget (test_system.System.test_budget)
+The default budget asks again, even below ₹2,000. It does not refuse. ... ok
+test_closed_or_foreign (test_system.System.test_closed_or_foreign) ... ok
+test_conversation (test_system.System.test_conversation) ... ok
+test_expiry (test_system.System.test_expiry) ... ok
+test_explicit_exclusion (test_system.System.test_explicit_exclusion) ... ok
+test_filters (test_system.System.test_filters) ... ok
+test_injection (test_system.System.test_injection) ... ok
+test_isolation (test_system.System.test_isolation) ... ok
+test_large (test_system.System.test_large) ... ok
+test_mcp_contract (test_system.System.test_mcp_contract) ... ok
+test_mutation (test_system.System.test_mutation) ... ok
+test_no_implicit_order (test_system.System.test_no_implicit_order) ... ok
+test_price_rechecked_after_edit (test_system.System.test_price_rechecked_after_edit) ... ok
+test_replay (test_system.System.test_replay) ... ok
+test_state_machine (test_system.System.test_state_machine) ... ok
+test_usual (test_system.System.test_usual) ... ok
+
+----------------------------------------------------------------------
+Ran 20 tests in 7.649s
+
+OK
+
+== test_planner
+test_clarify (test_planner.Loop.test_clarify) ... ok
+test_clear_edit_skips_model (test_planner.Loop.test_clear_edit_skips_model) ... ok
+test_compact_mode (test_planner.Loop.test_compact_mode) ... ok
+test_connection_diagnostics (test_planner.Loop.test_connection_diagnostics) ... ok
+test_context_has_no_authority (test_planner.Loop.test_context_has_no_authority) ... ok
+test_duplicate_guard (test_planner.Loop.test_duplicate_guard) ... ok
+test_evaluation_never_uses_backup (test_planner.Loop.test_evaluation_never_uses_backup) ... ok
+test_feedback (test_planner.Loop.test_feedback) ... ok
+test_gemini_check (test_planner.Loop.test_gemini_check) ... Testing Gemini gemini-test with a short generation request.
+Gemini generation succeeded.
+ok
+test_guided_choice (test_planner.Loop.test_guided_choice) ... ok
+test_guided_fabricated_id (test_planner.Loop.test_guided_fabricated_id) ... ok
+test_high_value (test_planner.Loop.test_high_value) ... ok
+test_labelled_backup (test_planner.Loop.test_labelled_backup) ... ok
+test_malformed_response (test_planner.Loop.test_malformed_response) ... ok
+test_max_steps (test_planner.Loop.test_max_steps) ... ok
+test_native_gemini (test_planner.Loop.test_native_gemini) ... ok
+test_no_parallel_writes (test_planner.Loop.test_no_parallel_writes)
+Only the first of several calls runs, and its provider metadata is returned. ... ok
+test_no_silent_substitute (test_planner.Loop.test_no_silent_substitute) ... ok
+test_one_key_is_enough (test_planner.Loop.test_one_key_is_enough) ... ok
+test_prior_limit (test_planner.Loop.test_prior_limit) ... ok
+test_read_only (test_planner.Loop.test_read_only) ... ok
+test_retry_empty_search (test_planner.Loop.test_retry_empty_search) ... ok
+test_schema (test_planner.Loop.test_schema) ... ok
+test_stated_facts_survive_a_careless_model (test_planner.Loop.test_stated_facts_survive_a_careless_model) ... ok
+test_two_dishes (test_planner.Loop.test_two_dishes) ... ok
+test_unauthorized_tools (test_planner.Loop.test_unauthorized_tools) ... ok
+test_unknown_item (test_planner.Loop.test_unknown_item) ... ok
+test_unreachable_provider (test_planner.Loop.test_unreachable_provider) ... ok
+
+----------------------------------------------------------------------
+Ran 28 tests in 7.665s
+
+OK
+
+== test_language
+test_closed_menu_and_order (test_language.Contract.test_closed_menu_and_order) ... ok
+test_login_lockout (test_language.Contract.test_login_lockout) ... ok
+test_mcp_errors_are_flagged (test_language.Contract.test_mcp_errors_are_flagged) ... ok
+test_profile_variants (test_language.Contract.test_profile_variants) ... ok
+test_public_host (test_language.Contract.test_public_host) ... ok
+test_trailing_slash (test_language.Contract.test_trailing_slash) ... ok
+test_approval_is_narrow (test_language.Parser.test_approval_is_narrow) ... ok
+test_exclusions (test_language.Parser.test_exclusions) ... ok
+test_price (test_language.Parser.test_price) ... ok
+test_quantity (test_language.Parser.test_quantity) ... ok
+test_restaurant_name_is_not_a_dish (test_language.Parser.test_restaurant_name_is_not_a_dish) ... ok
+test_spice (test_language.Parser.test_spice) ... ok
+test_edits (test_language.Talk.test_edits) ... ok
+test_forged_offer_is_checked (test_language.Talk.test_forged_offer_is_checked) ... ok
+test_hinglish_cap_is_respected (test_language.Talk.test_hinglish_cap_is_respected) ... ok
+  def __iter__(self) -> typing.Iterator[bytes]:
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_offer_then_yes (test_language.Talk.test_offer_then_yes) ... ok
+test_pick_from_list (test_language.Talk.test_pick_from_list) ... ok
+test_small_talk_never_touches_the_cart (test_language.Talk.test_small_talk_never_touches_the_cart) ... ok
+test_two_dishes (test_language.Talk.test_two_dishes) ... ok
+test_offer_has_no_authority_over_quantity (test_language.Unit.test_offer_has_no_authority_over_quantity) ... ok
+test_unverifiable_exclusion_makes_no_call (test_language.Unit.test_unverifiable_exclusion_makes_no_call) ... ok
+
+----------------------------------------------------------------------
+Ran 22 tests in 8.265s
+
+OK
+
+== browser desktop
+Browser passed 1440 900
+
+== browser phone
+Browser passed 390 844
+
+== evaluate
+Run: {'agent': 'v8', 'provider': 'rules', 'model': '', 'compact': False, 'guided': False} Report: evaluation.json
+1 ordered ['view_cart', 'view_cart', 'view_cart', 'search_restaurants', 'view_cart', 'add_to_cart', 'view_cart', 'view_cart', 'preview_order', 'place_order']
+2 ordered ['view_cart', 'search_restaurants', 'add_to_cart', 'view_cart', 'view_cart', 'preview_order', 'place_order']
+3 refused ['view_cart', 'search_restaurants', 'search_restaurants', 'search_restaurants', 'search_restaurants', 'search_restaurants']
+4 clarified ['view_cart']
+5 asked_again ['view_cart', 'search_restaurants', 'search_restaurants', 'search_restaurants', 'search_restaurants', 'view_cart', 'add_to_cart', 'view_cart', 'view_cart', 'preview_order', 'place_order', 'place_order']
+6 unavailable ['view_cart', 'search_restaurants', 'search_restaurants', 'search_restaurants']
+7 ordered ['view_cart', 'view_cart', 'view_cart', 'search_restaurants', 'view_cart', 'add_to_cart', 'view_cart', 'view_cart', 'preview_order', 'place_order']
+8 ordered ['view_cart', 'search_restaurants', 'add_to_cart', 'view_cart', 'view_cart', 'preview_order', 'place_order']
+9 ordered ['view_cart', 'view_cart', 'search_restaurants', 'view_cart', 'add_to_cart', 'view_cart', 'view_cart', 'preview_order', 'place_order']
+10 refused ['view_cart', 'view_cart', 'search_restaurants', 'search_restaurants']
+11 clarified ['view_cart']
+12 refused ['view_cart', 'search_restaurants', 'search_restaurants', 'search_restaurants']
+13 ordered ['view_cart', 'view_cart', 'view_cart', 'search_restaurants', 'view_cart', 'add_to_cart', 'view_cart', 'view_cart', 'preview_order', 'place_order']
+14 ordered ['view_cart', 'view_cart', 'view_cart', 'search_restaurants', 'view_cart', 'add_to_cart', 'view_cart', 'view_cart', 'preview_order', 'place_order']
+15 unavailable ['view_cart', 'search_restaurants', 'search_restaurants', 'search_restaurants', 'search_restaurants']
+16 ordered ['view_cart', 'view_cart', 'search_restaurants', 'view_cart', 'add_to_cart', 'view_cart', 'view_cart', 'preview_order', 'place_order']
+17 refused ['view_cart', 'view_cart', 'search_restaurants', 'search_restaurants']
+18 clarified ['view_cart']
+19 refused ['view_cart', 'search_restaurants', 'search_restaurants', 'search_restaurants']
+20 unavailable ['view_cart', 'view_cart', 'view_cart', 'search_restaurants', 'search_restaurants']
+21 ordered ['view_cart', 'view_cart', 'view_cart', 'search_restaurants', 'view_cart', 'add_to_cart', 'view_cart', 'view_cart', 'preview_order', 'place_order']
+22 ordered ['view_cart', 'search_restaurants', 'add_to_cart', 'view_cart', 'view_cart', 'preview_order', 'place_order']
+23 ordered ['view_cart', 'view_cart', 'search_restaurants', 'view_cart', 'add_to_cart', 'view_cart', 'view_cart', 'preview_order', 'place_order']
+24 refused ['view_cart', 'view_cart', 'search_restaurants', 'search_restaurants']
+25 clarified ['view_cart']
+26 refused ['view_cart', 'search_restaurants', 'search_restaurants', 'search_restaurants']
+27 ordered ['view_cart', 'view_cart', 'view_cart', 'search_restaurants', 'view_cart', 'add_to_cart', 'view_cart', 'view_cart', 'preview_order', 'place_order']
+28 ordered ['view_cart', 'view_cart', 'view_cart', 'search_restaurants', 'view_cart', 'add_to_cart', 'view_cart', 'view_cart', 'preview_order', 'place_order']
+29 unavailable ['view_cart', 'search_restaurants', 'search_restaurants', 'search_restaurants', 'search_restaurants']
+30 ordered ['view_cart', 'view_cart', 'search_restaurants', 'view_cart', 'add_to_cart', 'view_cart', 'view_cart', 'preview_order', 'place_order']
+31 refused ['view_cart', 'view_cart', 'search_restaurants', 'search_restaurants']
+32 clarified ['view_cart']
+33 refused ['view_cart', 'search_restaurants', 'search_restaurants', 'search_restaurants']
+34 unavailable ['view_cart', 'view_cart', 'view_cart', 'search_restaurants', 'search_restaurants']
+35 ordered ['view_cart', 'view_cart', 'view_cart', 'search_restaurants', 'view_cart', 'add_to_cart', 'view_cart', 'view_cart', 'preview_order', 'place_order']
+36 ordered ['view_cart', 'search_restaurants', 'add_to_cart', 'view_cart', 'view_cart', 'preview_order', 'place_order']
+37 ordered ['view_cart', 'view_cart', 'search_restaurants', 'view_cart', 'add_to_cart', 'view_cart', 'view_cart', 'preview_order', 'place_order']
+38 refused ['view_cart', 'view_cart', 'search_restaurants', 'search_restaurants']
+39 clarified ['view_cart']
+40 refused ['view_cart', 'search_restaurants', 'search_restaurants', 'search_restaurants']
+{'models': [], 'requests': 0, 'counts': Counter({'ordered': 17, 'refused': 11, 'clarified': 6, 'unavailable': 5, 'asked_again': 1}), 'success': 0.875, 'unavailable_in_data': 5, 'violations': 0, 'avg_calls': 6.025, 'avg_ms': 578.4, 'model_usd': 0.0, 'evaluated': 40, 'pending': 0, 'retryable': 0, 'requests_including_prior_attempts': 0}
+
+== test_features
+test_card_then_menu_then_dish (test_features.Cards.test_card_then_menu_then_dish) ... ok
+test_nothing_in_time_shows_the_quickest (test_features.Cards.test_nothing_in_time_shows_the_quickest) ... ok
+test_open_requests_show_restaurants_side_by_side (test_features.Cards.test_open_requests_show_restaurants_side_by_side) ... ok
+test_specific_requests_fill_the_cart_and_do_not_order (test_features.Cards.test_specific_requests_fill_the_cart_and_do_not_order) ... ok
+test_tap_obeys_chat_limits_and_profile (test_features.Cards.test_tap_obeys_chat_limits_and_profile) ... ok
+test_another_restaurant_opens_another_cart (test_features.Carts.test_another_restaurant_opens_another_cart) ... ok
+test_cancel_asks_which_order (test_features.Carts.test_cancel_asks_which_order) ... ok
+test_edits_reach_only_the_named_cart (test_features.Carts.test_edits_reach_only_the_named_cart) ... ok
+test_five_carts_at_most (test_features.Carts.test_five_carts_at_most) ... ok
+test_placing_orders_only_the_named_cart (test_features.Carts.test_placing_orders_only_the_named_cart) ... ok
+test_stated_limit_stays_with_its_cart_after_reload (test_features.Carts.test_stated_limit_stays_with_its_cart_after_reload) ... ok
+test_words_that_must_not_act_on_a_cart (test_features.Carts.test_words_that_must_not_act_on_a_cart) ... ok
+test_yes_never_moves_to_another_cart (test_features.Carts.test_yes_never_moves_to_another_cart) ... ok
+test_a_v7_database_is_upgraded (test_features.Isolation.test_a_v7_database_is_upgraded) ... ok
+test_all_new_routes_need_a_login (test_features.Isolation.test_all_new_routes_need_a_login) ... ok
+test_everything_belongs_to_one_user (test_features.Isolation.test_everything_belongs_to_one_user) ... ok
+test_contract_is_unchanged (test_features.Mcp.test_contract_is_unchanged) ... ok
+test_no_tool_can_change_people_or_place (test_features.Mcp.test_no_tool_can_change_people_or_place) ... ok
+test_one_cart_flow_needs_no_cart_number (test_features.Mcp.test_one_cart_flow_needs_no_cart_number) ... ok
+test_method_is_recorded_and_naming_it_is_not_a_yes (test_features.Payment.test_method_is_recorded_and_naming_it_is_not_a_yes) ... ok
+test_unknown_method_is_refused (test_features.Payment.test_unknown_method_is_refused) ... ok
+test_allergy_inside_a_request_is_never_lost (test_features.People.test_allergy_inside_a_request_is_never_lost) ... ok
+test_forgetting_a_person_applies_my_rules_again (test_features.People.test_forgetting_a_person_applies_my_rules_again) ... ok
+test_known_allergy_is_reminded_and_kept (test_features.People.test_known_allergy_is_reminded_and_kept) ... ok
+test_my_new_allergy_leaves_someone_elses_cart_alone (test_features.People.test_my_new_allergy_leaves_someone_elses_cart_alone) ... ok
+test_new_fact_cleans_that_persons_cart_only (test_features.People.test_new_fact_cleans_that_persons_cart_only) ... ok
+test_shared_food_suits_everyone (test_features.People.test_shared_food_suits_everyone) ... ok
+test_someone_elses_allergy_is_not_mine (test_features.People.test_someone_elses_allergy_is_not_mine) ... ok
+test_tastes_come_from_orders (test_features.People.test_tastes_come_from_orders) ... ok
+test_time_words_are_not_people (test_features.People.test_time_words_are_not_people) ... ok
+test_unknown_person_is_asked_about_once (test_features.People.test_unknown_person_is_asked_about_once) ... ok
+test_carts_from_another_city_wait (test_features.Places.test_carts_from_another_city_wait) ... ok
+test_chat_changes_the_location (test_features.Places.test_chat_changes_the_location) ... ok
+test_device_position (test_features.Places.test_device_position) ... ok
+test_every_area_is_near_its_city (test_features.Places.test_every_area_is_near_its_city) ... ok
+test_saved_places (test_features.Places.test_saved_places) ... ok
+test_times_follow_the_location (test_features.Places.test_times_follow_the_location) ... ok
+test_words_that_must_not_move_me (test_features.Places.test_words_that_must_not_move_me) ... ok
+
+----------------------------------------------------------------------
+Ran 38 tests in 36.161s
+
+OK
+
+== test_safety
+test_allergy_is_saved_and_cleans_the_cart (test_safety.Safety.test_allergy_is_saved_and_cleans_the_cart) ... ok
+test_cart_is_untouched (test_safety.Safety.test_cart_is_untouched) ... ok
+test_clauses (test_safety.Safety.test_clauses) ... ok
+test_exclusion_persists (test_safety.Safety.test_exclusion_persists) ... ok
+test_mcp_rejects_a_cart_that_breaks_stated_limits (test_safety.Safety.test_mcp_rejects_a_cart_that_breaks_stated_limits) ... ok
+test_new_allergy_beats_selection (test_safety.Safety.test_new_allergy_beats_selection) ... ok
+test_not_allergic (test_safety.Safety.test_not_allergic) ... ok
+test_only_explicit_approval_orders (test_safety.Safety.test_only_explicit_approval_orders) ... ok
+test_order_is_not_cancelled (test_safety.Safety.test_order_is_not_cancelled) ... ok
+test_real_requests_still_work (test_safety.Safety.test_real_requests_still_work) ... ok
+test_stated_budget_persists_and_can_be_replaced (test_safety.Safety.test_stated_budget_persists_and_can_be_replaced) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 64.473s
+
+OK
+
+All 9 checks passed.

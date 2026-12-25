@@ -1,0 +1,401 @@
+/* Page layout. Shared parts live in components.css. */
+* {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+body {
+  margin: 0;
+  background: var(--steel-100);
+  color: var(--ink);
+  font: 400 16px/1.5 var(--font-body);
+}
+h1,
+h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+}
+fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.brand img {
+  display: block;
+  height: 46px;
+  width: auto;
+}
+.note {
+  margin: var(--space-3) 0 0;
+  color: var(--masala);
+  font-size: 13px;
+  line-height: 1.45;
+  text-align: center;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 72px;
+  padding: 8px max(20px, (100% - 1180px) / 2);
+  background: var(--brinjal);
+  color: var(--on-brinjal);
+}
+header div {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+header .btn {
+  color: var(--on-brinjal);
+}
+header .btn:hover {
+  background: var(--brinjal-dark);
+}
+header :focus-visible {
+  outline-color: var(--turmeric);
+}
+.place {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 270px;
+  min-height: 48px;
+  padding: 6px 14px;
+  border: 1.5px solid var(--turmeric);
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--on-brinjal);
+  font: 400 15px/1.25 var(--font-body);
+  text-align: left;
+  cursor: pointer;
+}
+.place:hover {
+  background: var(--brinjal-dark);
+}
+.place svg {
+  flex: none;
+  color: var(--turmeric);
+}
+.place span {
+  min-width: 0;
+}
+.place small,
+.place strong {
+  display: block;
+  overflow: hidden;
+  font-size: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.place small {
+  font-size: 13px;
+}
+.place::after {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin: 0 2px 4px;
+  border: solid var(--turmeric);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+#who {
+  max-width: 190px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+}
+
+.shop {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 350px;
+  gap: var(--space-6);
+  align-items: start;
+  max-width: 1220px;
+  margin: var(--space-6) auto;
+  padding: 0 20px;
+}
+.chat {
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - 120px);
+  min-height: 540px;
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--rice);
+  box-shadow: var(--shadow-card);
+}
+#feed {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-height: 0;
+  margin-bottom: var(--space-3);
+  overflow: auto;
+}
+#feed > * {
+  flex-shrink: 0;
+}
+#near h2 {
+  margin: var(--space-2) 0;
+  font-size: 22px;
+}
+#hero {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-6) var(--space-4);
+  border-radius: 14px;
+  background: var(--turmeric);
+  text-align: center;
+}
+#hero img {
+  width: clamp(96px, 15vh, 150px);
+  height: auto;
+}
+#hero h1 {
+  margin-top: var(--space-4);
+  font-size: clamp(32px, 4vw, 46px);
+  line-height: 1.05;
+  letter-spacing: -0.5px;
+}
+#hero p {
+  margin: var(--space-2) 0 var(--space-6);
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+  max-width: 520px;
+}
+#activity {
+  padding: 0 var(--space-2);
+  color: var(--masala);
+  font-size: 14px;
+}
+#activity:not(:empty) {
+  padding-bottom: var(--space-2);
+}
+#activity:not(:empty)::before {
+  content: "";
+  display: inline-block;
+  width: 26px;
+  height: 27px;
+  margin-right: var(--space-2);
+  background: url("brand/genie-thinking.svg") center / contain no-repeat;
+  vertical-align: middle;
+}
+#summary {
+  margin-bottom: 0;
+}
+#tracking {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+dialog {
+  width: min(440px, calc(100% - 32px));
+  padding: var(--space-6);
+  border: 0;
+  border-radius: var(--radius-lg);
+  color: var(--ink);
+  box-shadow: var(--shadow-pop);
+}
+dialog::backdrop {
+  background: rgb(46 10 43 / 0.6);
+}
+dialog h2 {
+  font-size: 22px;
+}
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+dialog .row .field {
+  flex: 1;
+  min-width: 0;
+}
+dialog .note {
+  text-align: left;
+}
+dialog h3 {
+  margin: var(--space-4) 0 0;
+  font: 600 16px/1.4 var(--font-body);
+}
+dialog form > .btn,
+dialog > .btn {
+  width: 100%;
+  margin-top: var(--space-4);
+}
+.facts {
+  margin: var(--space-1) 0 0;
+  color: var(--masala);
+  font-size: 14px;
+}
+.split {
+  margin-top: var(--space-6);
+  border-top: 2px dashed var(--steel-300);
+}
+dialog.sheet {
+  width: min(620px, calc(100% - 24px));
+  height: min(780px, calc(100dvh - 40px));
+}
+.sheet[open] {
+  display: flex;
+  flex-direction: column;
+}
+.sheet > * {
+  flex-shrink: 0;
+}
+#menu-list {
+  flex: 1 1 0;
+  min-height: 120px;
+  margin: var(--space-3) calc(-1 * var(--space-2)) 0;
+  padding: 0 var(--space-2);
+  overflow: auto;
+}
+
+.auth {
+  min-height: 100dvh;
+  background: var(--turmeric);
+}
+.auth main {
+  max-width: 480px;
+  margin: 0 auto;
+  padding: clamp(20px, 6vh, 64px) 16px 24px;
+}
+.auth .brand {
+  display: block;
+  width: fit-content;
+  margin: 0 auto var(--space-6);
+}
+.auth .brand img {
+  height: 60px;
+}
+.auth section {
+  padding: 28px;
+  border-radius: var(--radius-lg);
+  background: var(--rice);
+  box-shadow: var(--shadow-card);
+}
+.auth h1 {
+  font-size: 30px;
+  line-height: 1.15;
+}
+.auth #lead {
+  margin: var(--space-1) 0 var(--space-4);
+  color: var(--masala);
+}
+.auth #show {
+  min-height: 36px;
+  margin-left: -8px;
+  padding: 6px 8px;
+  font-size: 14px;
+}
+.auth .note {
+  color: var(--ink);
+}
+.pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-3);
+}
+#allergens:is(fieldset),
+.checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 18px;
+  margin: var(--space-4) 0;
+}
+#allergens legend,
+.checks legend {
+  padding: 0;
+  font-weight: 600;
+  font-size: 15px;
+}
+#submit {
+  margin-top: var(--space-2);
+}
+#guest {
+  width: 100%;
+  margin-top: var(--space-2);
+}
+
+@media (max-width: 800px) {
+  header {
+    min-height: 60px;
+    padding: 6px 12px;
+  }
+  header div {
+    gap: 0;
+  }
+  header .btn {
+    padding: 8px;
+    font-size: 14px;
+  }
+  header .brand {
+    flex: none;
+    width: 38px;
+    overflow: hidden;
+  }
+  header .brand img {
+    height: 36px;
+    max-width: none;
+  }
+  #who {
+    display: none;
+  }
+  .place {
+    max-width: 176px;
+    padding: 5px 10px;
+    gap: var(--space-2);
+  }
+  #account {
+    white-space: nowrap;
+  }
+  .shop {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+    margin: var(--space-3) auto;
+    padding: 0 12px;
+  }
+  .chat {
+    height: 76dvh;
+    padding: 10px;
+  }
+  .auth section {
+    padding: 20px;
+  }
+}
+@media (max-width: 800px) {
+  #hero {
+    padding: var(--space-3) var(--space-2);
+  }
+  #hero img {
+    width: 104px;
+  }
+  #hero h1 {
+    margin-top: var(--space-2);
+  }
+  #hero p {
+    margin-bottom: var(--space-4);
+  }
+}
+#hero p,
+.note {
+  text-wrap: balance;
+}

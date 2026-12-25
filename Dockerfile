@@ -1,0 +1,12 @@
+FROM python:3.12-slim
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt && useradd --create-home genie && mkdir /data && chown genie /data
+COPY app.py account.py cards.py context.py places.py quota.py providers.py connection.py gemini_api.py planner.py agent.py rules.py nlu.py gateway.py commerce.py store.py domain.py ./
+COPY web/ web/
+COPY twiggy_genie_v1/ twiggy_genie_v1/
+ENV TWIGGY_DB=/data/twiggy.db PYTHONDONTWRITEBYTECODE=1
+USER genie
+EXPOSE 8000
+# Hosting platforms choose the port through PORT.
+CMD ["sh","-c","exec python -m uvicorn app:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips=*"]

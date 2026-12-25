@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Twiggy Genie · Food assistant</title>
+    <link rel="icon" href="/brand/favicon.svg" type="image/svg+xml" />
+    <link rel="alternate icon" href="/brand/favicon-32.png" />
+    <link rel="apple-touch-icon" href="/brand/apple-touch-icon.png" />
+    <meta name="theme-color" content="#4a1545" />
+    <link rel="stylesheet" href="/tokens.css" />
+    <link rel="stylesheet" href="/components.css" />
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <header>
+      <a href="/" class="brand"
+        ><img src="/brand/logo-on-dark.svg" alt="Twiggy Genie"
+      /></a>
+      <div>
+        <span id="who"></span><button class="btn" id="account">Sign in</button
+        ><button class="place" id="loc" aria-haspopup="dialog">
+          <svg width="18" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21s7-6.6 7-12A7 7 0 0 0 2 9c0 5.4 7 12 7 12Z" /><circle cx="9" cy="9" r="2.5" /></svg>
+          <span><small id="loc-lead">Deliver to</small><strong id="loc-name"></strong></span>
+        </button>
+      </div>
+    </header>
+    <main class="shop">
+      <section class="chat">
+        <div id="feed" aria-live="polite">
+          <div id="hero">
+            <img src="/brand/genie-hello-on-turmeric.svg" alt="" width="190" height="198" />
+            <h1>What are you craving?</h1>
+            <p>Name a dish, a budget or how soon you want it.</p>
+            <div class="chips" id="openers"></div>
+          </div>
+          <div id="near" hidden></div>
+        </div>
+        <div id="activity"></div>
+        <form id="compose" class="composer">
+          <input
+            id="text"
+            aria-label="Message Genie"
+            placeholder="Masala dosa under ₹200…"
+            maxlength="800"
+            autocomplete="off"
+            required
+          /><button
+            type="button"
+            id="mic"
+            class="round"
+            aria-label="Order by voice"
+            title="Speak and hear replies"
+          >
+            <svg width="19" height="21" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="6" y="1" rx="4" width="7" height="12" />
+              <path d="M2 9a7.5 7.5 0 0 0 15 0M9.5 17v4" />
+            </svg></button
+          ><button id="send" class="round send" aria-label="Send">
+            <svg
+              width="20"
+              height="20"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.6"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M10 17V3M4 9l6-6 6 6" />
+            </svg>
+          </button>
+        </form>
+        <p class="note">
+          Demo app: orders and payments are simulated. For allergies, always check
+          with the restaurant.
+        </p>
+      </section>
+      <aside class="ticket" aria-label="Your carts">
+        <div class="row">
+          <h2><span id="cart-title">Your cart</span> <span id="count" class="count">0</span></h2>
+          <button class="btn" id="clear">Clear</button>
+        </div>
+        <nav id="carts" class="carts" aria-label="Carts"></nav>
+        <div id="items" class="rule"></div>
+        <div id="limits" class="limits" hidden></div>
+        <div class="row rule total">
+          <span>Total</span><span class="amount" id="total">₹0</span>
+        </div>
+        <button class="btn primary" id="checkout" disabled>Checkout</button>
+        <p id="cart-error" class="error" role="alert"></p>
+        <div id="tracking" hidden></div>
+        <div class="row rule">
+          <strong>What Genie remembers</strong><button class="btn" id="edit">Edit</button>
+        </div>
+        <p id="summary"></p>
+      </aside>
+    </main>
+
+    <dialog id="menu" class="sheet" aria-labelledby="menu-title">
+      <div class="row">
+        <h2 id="menu-title"></h2>
+        <button class="round" data-close aria-label="Close">✕</button>
+      </div>
+      <p id="menu-facts" class="facts"></p>
+      <label class="field" id="menu-find">Find a dish<input id="menu-filter" type="search" autocomplete="off" /></label>
+      <p id="menu-error" class="error" role="alert"></p>
+      <div id="menu-list"></div>
+      <button class="btn primary" id="menu-done" data-close>Back to chat</button>
+    </dialog>
+
+    <dialog id="location" aria-labelledby="location-title">
+      <div class="row">
+        <h2 id="location-title">Where should I deliver?</h2>
+        <button class="round" data-close aria-label="Close">✕</button>
+      </div>
+      <p class="facts">Restaurants and delivery times depend on this.</p>
+      <button class="btn outline" id="locate">Use my current location</button>
+      <div id="saved"></div>
+      <form id="place">
+        <div class="pair">
+          <label class="field">City<select id="city"></select></label>
+          <label class="field">Area<select id="area"></select></label>
+        </div>
+        <label class="field">Full address (optional)<input id="address" maxlength="250" autocomplete="street-address" /></label>
+        <label class="field">Save as (optional)<input id="label" maxlength="30" list="labels" autocomplete="off" /></label>
+        <datalist id="labels"><option>Home</option><option>Work</option></datalist>
+        <p id="place-error" class="error" role="alert"></p>
+        <button class="btn primary" id="deliver">Deliver here</button>
+      </form>
+    </dialog>
+
+    <dialog id="modal" aria-labelledby="modal-title">
+      <div class="row">
+        <h2 id="modal-title">What Genie remembers</h2>
+        <button class="round" data-close aria-label="Close">✕</button>
+      </div>
+      <form id="details">
+        <h3>You</h3>
+        <div class="pair">
+          <label class="field">Diet<select id="diet"></select></label>
+          <label class="field"
+            >Usual budget (₹)<input id="budget" type="number" min="1" max="100000" required
+          /></label>
+        </div>
+        <fieldset id="mine" class="checks"><legend>Your allergies</legend></fieldset>
+        <p id="taste" class="facts"></p>
+        <p id="warning" class="error" role="alert"></p>
+        <button class="btn primary" id="save">Save preferences</button>
+      </form>
+      <div class="split">
+        <h3>People you order for</h3>
+        <p class="facts">
+          Say "for Mom" in chat and I check every dish for Mom instead of you.
+        </p>
+        <div id="people"></div>
+        <form id="person">
+          <div class="pair">
+            <label class="field">Name<input id="person-name" maxlength="30" required autocomplete="off" /></label>
+            <label class="field">Diet<select id="person-diet"></select></label>
+          </div>
+          <fieldset id="theirs" class="checks"><legend>Allergies</legend></fieldset>
+          <p id="person-error" class="error" role="alert"></p>
+          <button class="btn outline" id="person-save">Save person</button>
+        </form>
+      </div>
+    </dialog>
+    <script src="/art.js"></script>
+    <script src="/client.js"></script>
+  </body>
+</html>

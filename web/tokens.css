@@ -1,0 +1,48 @@
+/* Twiggy Genie — generated from tokens.json */
+:root, [data-theme="light"] {
+  --rice: #FFFFFF;
+  --steel-100: #F4EFF3;
+  --steel-300: #DDD3DB;
+  --steel-500: #8D7A8A;
+  --masala: #6B5668;
+  --ink: #3A0F36;
+  --brinjal: #4A1545;
+  --brinjal-dark: #2E0A2B;
+  --brinjal-100: #F0E4EE;
+  --turmeric: #FFB81C;
+  --turmeric-100: #FFF0CC;
+  --coriander: #1C6B38;
+  --coriander-100: #DDF1E1;
+  --chilli: #B3261A;
+  --chilli-100: #FCE4DF;
+  --on-brinjal: #FFFFFF;
+  --shadow-card: 0 2px 10px rgba(58,15,54,0.08);
+  --shadow-pop: 0 14px 40px rgba(58,15,54,0.24);
+}
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 24px;
+  --radius-dome: 999px;
+  --font-display: "Baloo 2", "Trebuchet MS", sans-serif;
+  --font-body: "Figtree", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Consolas, monospace;
+}
+.display-xl { font-family: var(--font-display); font-size: 46px; line-height: 1.05; font-weight: 700; letter-spacing: -0.5px; }
+.display-lg { font-family: var(--font-display); font-size: 30px; line-height: 1.15; font-weight: 700; letter-spacing: -0.3px; }
+.display-md { font-family: var(--font-display); font-size: 22px; line-height: 1.2; font-weight: 700; letter-spacing: 0; }
+.body { font-family: var(--font-body); font-size: 16px; line-height: 1.5; font-weight: 400; letter-spacing: 0; }
+.label { font-family: var(--font-body); font-size: 15px; line-height: 1.4; font-weight: 600; letter-spacing: 0; }
+.caption { font-family: var(--font-body); font-size: 13px; line-height: 1.45; font-weight: 400; letter-spacing: 0; }
+.trace { font-family: var(--font-mono); font-size: 12px; line-height: 1.6; font-weight: 400; letter-spacing: 0; }
+@font-face { font-family: "Baloo 2"; src: url("fonts/baloo-2-latin.woff2") format("woff2"); font-weight: 400 800; font-style: normal; font-display: swap; unicode-range: U+0-FF, U+2000-206F, U+2122; }
+@font-face { font-family: "Baloo 2"; src: url("fonts/baloo-2-latin-ext.woff2") format("woff2"); font-weight: 400 800; font-style: normal; font-display: swap; unicode-range: U+100-2AF, U+20A0-20C0; }
+@font-face { font-family: "Figtree"; src: url("fonts/figtree-latin.woff2") format("woff2"); font-weight: 300 900; font-style: normal; font-display: swap; unicode-range: U+0-FF, U+2000-206F, U+2122; }
+@font-face { font-family: "Figtree"; src: url("fonts/figtree-latin-ext.woff2") format("woff2"); font-weight: 300 900; font-style: normal; font-display: swap; unicode-range: U+100-2AF, U+20A0-20C0; }

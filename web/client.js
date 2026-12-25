@@ -1,0 +1,784 @@
+const $ = (id) => document.getElementById(id);
+const initial = {
+  city: "Bengaluru",
+  diet: "veg",
+  budget: 500,
+  allergens: [],
+  address: "City centre",
+};
+// First visit: sign in, create an account or choose guest mode on the login page.
+const entered = sessionStorage.token || sessionStorage.guest;
+if (!entered) location.replace("/login");
+const DIETS = {
+  veg: "Vegetarian",
+  jain: "Jain",
+  eggetarian: "Eggetarian",
+  nonveg: "Non-vegetarian",
+};
+const ALLERGENS = ["peanut", "tree_nut", "dairy", "gluten", "soy", "egg", "shellfish"];
+const KINDS = { veg: "Veg", egg: "Egg", nonveg: "Non-veg" };
+const PAY = { upi: "UPI", card: "Card", cod: "Cash on delivery" };
+const STAGES = ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"];
+let token = sessionStorage.token,
+  profile = initial,
+  carts = [],
+  ticket = "",
+  previous = "",
+  context = [],
+  offers = [],
+  pending = null,
+  payment = "upi",
+  busy = false,
+  voice = false,
+  areas = {},
+  watch;
+
+const rupees = (n) => "₹" + n.toLocaleString("en-IN");
+const words = (s) => s.replaceAll("_", " ");
+const sentence = (s) => words(s)[0].toUpperCase() + words(s).slice(1).toLowerCase();
+const people = (names) =>
+  names.map((n) => (n === "me" ? "you" : n)).join(" and ");
+
+function node(parent, tag, value = "", cls = "") {
+  const el = document.createElement(tag);
+  el.className = cls;
+  el.textContent = value;
+  parent?.append(el);
+  return el;
+}
+function button(parent, label, cls, act) {
+  const el = node(parent, "button", label, cls);
+  el.type = "button";
+  el.onclick = act;
+  return el;
+}
+async function api(path, body, method) {
+  const r = await fetch("/api/" + path, {
+    method: method || (body ? "POST" : "GET"),
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: "Bearer " + (token || ""),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (r.status === 401) {
+    sessionStorage.clear();
+    location.href = "/login";
+    throw Error("Sign in again");
+  }
+  if (!r.ok) {
+    const e = await r.json();
+    throw Error(
+      typeof e.detail === "string"
+        ? e.detail
+        : e.detail?.[0]?.msg || "Sign in to continue",
+    );
+  }
+  return r;
+}
+async function json(...args) {
+  return (await api(...args)).json();
+}
+function message(t, cls = "bubble", tag = "div") {
+  $("hero").hidden = $("near").hidden = true;
+  const el = node($("feed"), tag, t, cls);
+  scrollFeed();
+  return el;
+}
+function scrollFeed() {
+  $("feed").scrollTop = $("feed").scrollHeight;
+}
+function remember(data) {
+  token = sessionStorage.token = data.token;
+}
+
+// Carts
+
+function current() {
+  return carts.find((c) => c.active) || { number: 1, items: [], total: 0, people: [], limits: {} };
+}
+async function refresh() {
+  const known = profile.lat != null || profile.address !== "City centre";
+  $("loc-lead").textContent = known ? "Deliver to" : "Set your location";
+  $("loc-name").textContent = known
+    ? profile.address + (profile.address.includes(profile.city) ? "" : ", " + profile.city)
+    : profile.city;
+  $("loc").title = $("loc-name").textContent;
+  $("account").textContent = sessionStorage.member ? "Sign out" : "Sign in";
+  $("who").textContent = sessionStorage.member || "Guest";
+  $("summary").textContent = [
+    DIETS[profile.diet] || profile.diet,
+    rupees(profile.budget) + " budget",
+    ...profile.allergens.map((a) => "No " + words(a)),
+  ].join(" · ");
+  carts = (await json("carts")).carts;
+  drawCarts();
+}
+function drawCarts() {
+  const cart = current();
+  const several = carts.length > 1 || cart.number > 1;
+  $("cart-title").textContent = several ? "Cart " + cart.number : "Your cart";
+  $("count").textContent = cart.items.reduce((n, i) => n + i.quantity, 0);
+  $("carts").replaceChildren();
+  $("carts").hidden = !several && !cart.items.length;
+  for (const c of carts) {
+    const label = "Cart " + c.number + (c.people.length ? " · " + people(c.people) : "");
+    const tab = button($("carts"), label, "cart-tab", async () => {
+      carts = (await json(`carts/${c.number}/use`, {})).carts;
+      stale();
+      drawCarts();
+    });
+    tab.setAttribute("aria-pressed", c.active);
+  }
+  if (cart.items.length && carts.length < 5)
+    button($("carts"), "New cart", "cart-tab new", async () => {
+      await json("carts", {});
+      stale();
+      await refresh();
+    });
+  $("cart-error").textContent = cart.problem ? cart.problem + " This cart is on hold." : "";
+  $("total").textContent = rupees(cart.total);
+  $("checkout").disabled = !cart.items.length || !!cart.problem;
+  $("checkout").textContent = cart.items.length
+    ? "Checkout · " + rupees(cart.total)
+    : "Checkout";
+  $("clear").hidden = !cart.items.length;
+  $("items").replaceChildren();
+  if (!cart.items.length) {
+    const e = node($("items"), "div", "Your cart is empty", "empty");
+    node(e, "p", "Ask for a dish and it will show up here.");
+  } else {
+    const who = cart.people.length ? " · for " + people(cart.people) : "";
+    node($("items"), "p", `${cart.restaurant} · ${cart.eta} min${who}`);
+  }
+  for (const i of cart.items) {
+    const row = node($("items"), "div", "", "row line");
+    node(row, "strong", i.quantity + " × " + i.name);
+    node(row, "span", rupees(i.price * i.quantity), "amount");
+    stepper($("items"), i, cart.number);
+  }
+  const { max_price: cap, exclude = [], avoid = [] } = cart.limits;
+  const stated = [
+    ...(cap ? ["up to " + rupees(cap)] : []),
+    ...[...exclude, ...avoid].map((x) => "no " + words(x)),
+  ];
+  $("limits").hidden = !stated.length;
+  $("limits").replaceChildren();
+  node($("limits"), "span", "You asked for: " + stated.join(", "));
+  button($("limits"), "Remove", "btn", async () => {
+    await api("limits", undefined, "DELETE");
+    stale();
+    await refresh();
+  });
+}
+function stepper(parent, dish, cart, after = refresh) {
+  const box = node(parent, "div", "", "stepper");
+  const change = (n) => async () => {
+    try {
+      const r = await json("commerce/add_to_cart", {
+        dish_id: dish.id,
+        cart,
+        ...(n ? { action: "set", quantity: n } : { action: "remove" }),
+      });
+      if (!r.ok) throw Error(r.error);
+      stale();
+      await refresh();
+      if (after !== refresh) await after();
+    } catch (e) {
+      // Never leave a quantity on screen that was not saved.
+      ($("menu").open ? $("menu-error") : $("cart-error")).textContent = e.message;
+    }
+  };
+  button(box, "−", "step", change(dish.quantity - 1)).ariaLabel = "One less " + dish.name;
+  node(box, "span", dish.quantity);
+  button(box, "+", "step", change(dish.quantity + 1)).ariaLabel = "One more " + dish.name;
+  return box;
+}
+// A changed cart ends any open checkout, on screen as well as on the server.
+function stale() {
+  ticket = "";
+  for (const el of document.querySelectorAll(".pay")) {
+    el.classList.add("old");
+    for (const c of el.querySelectorAll("button, input")) c.disabled = true;
+  }
+}
+async function pick(dish) {
+  const before = current();
+  const r = await json("pick", { dish_id: dish.id });
+  stale();
+  await refresh();
+  const moved = before.items.length && r.cart !== before.number;
+  return (
+    `Added ${dish.name} to Cart ${r.cart}.` +
+    (moved ? ` It is from a different restaurant, so Cart ${before.number} is unchanged.` : "")
+  );
+}
+
+// Restaurants and dishes
+
+function kind(parent, type) {
+  const el = node(parent, "span", KINDS[type], "kind " + type);
+  return el;
+}
+function shelf(parent, cards, label) {
+  const box = node(parent, "div", "", "shelf");
+  const row = node(box, "div", "", "shelf-row");
+  row.setAttribute("role", "list");
+  row.setAttribute("aria-label", label);
+  row.tabIndex = 0;
+  for (const c of cards) {
+    const card = node(row, "article", "", "card");
+    card.setAttribute("role", "listitem");
+    const open = button(card, "", "card-main", () => openMenu(c.restaurant_id));
+    open.setAttribute("aria-label", `Open the menu of ${c.restaurant}`);
+    open.append(art(c.cuisine));
+    if (c.tag) node(open, "span", c.tag, "tag");
+    node(open, "strong", c.restaurant, "card-name");
+    node(open, "span", `${c.rating} ★ · ${c.eta} min · ${c.cuisine}`, "card-facts");
+    if (c.dish) {
+      const line = node(card, "div", "", "card-dish");
+      const text = node(line, "div");
+      kind(text, c.dish.veg_type);
+      node(text, "span", c.dish.name, "dish-name");
+      node(text, "strong", rupees(c.dish.price), "amount");
+      button(line, "Add", "btn add", async (e) => {
+        if (busy) return;
+        const el = e.currentTarget;
+        el.disabled = true;
+        try {
+          const said = await pick(c.dish);
+          message(said);
+          noteTurn(`Add ${c.dish.name} from ${c.restaurant}`, said);
+          suggestions([`Checkout cart ${current().number}`, "Make it two", `Show the menu of ${c.restaurant}`]);
+        } catch (err) {
+          message(err.message + " Nothing was added.");
+        }
+        el.disabled = false;
+      }).setAttribute("aria-label", `Add ${c.dish.name} from ${c.restaurant}`);
+    } else {
+      node(open, "span", `${c.dishes} dishes for you, from ${rupees(c.price_from)}`, "card-facts");
+    }
+  }
+  const slide = (way) => () => row.scrollBy({ left: way * row.clientWidth * 0.8, behavior: "smooth" });
+  const back = button(box, "‹", "slide back", slide(-1));
+  const next = button(box, "›", "slide next", slide(1));
+  back.ariaLabel = "Earlier restaurants";
+  next.ariaLabel = "More restaurants";
+  const show = () => {
+    back.hidden = row.scrollLeft < 8;
+    next.hidden = row.scrollLeft + row.clientWidth > row.scrollWidth - 8;
+  };
+  row.onscroll = show;
+  new ResizeObserver(show).observe(row);
+  return box;
+}
+let openPlace = "";
+async function openMenu(id) {
+  openPlace = id;
+  $("menu-filter").value = "";
+  $("menu-error").textContent = "";
+  if (await drawMenu()) {
+    if (!$("menu").open) $("menu").showModal();
+    $("menu").scrollTop = 0;
+  }
+}
+async function drawMenu() {
+  const r = await json("commerce/get_menu", { restaurant_id: openPlace });
+  if (!r.ok) {
+    message(r.error);
+    return false;
+  }
+  const place = r.restaurants[0];
+  $("menu-title").textContent = place.name;
+  $("menu-facts").textContent = [
+    place.cuisine,
+    place.rating + " ★",
+    "Open " + place.open_hours,
+    place.travel_minutes + " min away, plus cooking",
+    r.note,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const list = $("menu-list");
+  const find = $("menu-filter").value.trim().toLowerCase();
+  list.replaceChildren();
+  const dishes = r.items
+    .filter((i) => i.name.toLowerCase().includes(find))
+    .sort((a, b) => b.rating - a.rating);
+  if (!dishes.length)
+    node(list, "p", find ? "No dish here matches that." : "Nothing here suits this cart.", "facts");
+  const held = carts.filter((c) => c.restaurant_id === openPlace && c.items.length);
+  const cart = held.find((c) => c.active) || held.find((c) => String(c.people) === String(current().people));
+  for (const d of dishes) {
+    const row = node(list, "div", "", "dish");
+    const text = node(row, "div");
+    kind(text, d.veg_type);
+    node(text, "strong", d.name, "dish-name");
+    const spice = ["Not spicy", "Mild", "Mild", "Medium", "Hot", "Very hot"][d.spice_level];
+    node(text, "span", `${rupees(d.price)} · ${d.rating} ★ · ${d.eta} min · ${spice}`, "card-facts");
+    if (d.allergens.length)
+      node(text, "span", "Contains " + d.allergens.map(words).join(", "), "card-facts");
+    const inCart = cart?.items.find((i) => i.id === d.id);
+    if (inCart) stepper(row, inCart, cart.number, drawMenu);
+    else
+      button(row, "Add", "btn add", async (e) => {
+        e.currentTarget.disabled = true;
+        $("menu-error").textContent = "";
+        try {
+          noteTurn(`Add ${d.name} from ${place.name}`, await pick(d));
+        } catch (err) {
+          $("menu-error").textContent = err.message;
+        }
+        await drawMenu();
+      }).setAttribute("aria-label", "Add " + d.name);
+  }
+  const n = cart ? cart.quantity : 0;
+  $("menu-done").textContent = n
+    ? `Done · Cart ${cart.number}, ${n} item${n > 1 ? "s" : ""}, ${rupees(cart.total)}`
+    : "Back to chat";
+  return true;
+}
+$("menu-filter").oninput = drawMenu;
+$("menu").onclose = () => {
+  const cart = current();
+  if (cart.restaurant_id === openPlace && cart.items.length) {
+    const said = `Cart ${cart.number} from ${cart.restaurant}: ${cart.items.map((i) => i.quantity + " × " + i.name).join(", ")}. Total ${rupees(cart.total)}.`;
+    message(said);
+    suggestions([`Checkout cart ${cart.number}`, "Show me restaurants"]);
+  }
+};
+
+// Checkout
+
+function payCard(r, again) {
+  const box = node($("feed"), "section", "", "pay");
+  const who = r.people.length ? " for " + people(r.people) : "";
+  node(box, "h3", `Cart ${r.cart}${who}`);
+  const eta = Math.max(...r.items.map((i) => i.eta));
+  node(box, "p", `${r.items[0].restaurant} · about ${eta} min`, "facts");
+  for (const i of r.items) {
+    const row = node(box, "div", "", "row");
+    node(row, "span", `${i.quantity} × ${i.name}`);
+    node(row, "span", rupees(i.price * i.quantity), "amount");
+  }
+  const total = node(box, "div", "", "row total");
+  node(total, "span", "Total");
+  node(total, "span", rupees(r.total), "amount");
+  node(box, "p", `Delivered to ${r.address}`, "facts");
+  const ways = node(box, "fieldset", "", "ways");
+  node(ways, "legend", "Pay with (demo, no money is taken)");
+  for (const [key, name] of Object.entries(PAY)) {
+    const label = node(ways, "label", "", "way");
+    const input = node(label, "input");
+    input.type = "radio";
+    input.name = "pay-" + r.confirmation_id;
+    input.checked = key === payment;
+    input.onchange = () => {
+      payment = key;
+      name_();
+    };
+    label.append(name);
+  }
+  const go = button(box, "", "btn primary", () => ask("yes"));
+  const name_ = () => {
+    go.textContent = again
+      ? `Yes, I am sure · ${rupees(r.total)}`
+      : (payment === "cod" ? "Place order · " : "Pay and place order · ") + rupees(r.total);
+  };
+  name_();
+  button(box, "Not yet", "btn", () => ask("no"));
+}
+function drawOrders(live, latest) {
+  const box = $("tracking");
+  const shown = live.length ? live : latest ? [latest] : [];
+  box.hidden = !shown.length;
+  box.replaceChildren();
+  for (const o of shown) {
+    const el = node(box, "div", "", o.status === "CANCELLED" ? "status off" : "status");
+    node(el, "strong", `${o.items[0].restaurant} · ${sentence(o.status)}`);
+    node(el, "span", `${rupees(o.total)} · ${PAY[o.payment_method]}, simulated`, "status-facts");
+    if (o.status !== "CANCELLED") {
+      const bar = node(el, "div", "", "stages");
+      bar.setAttribute("aria-hidden", "true");
+      STAGES.forEach((s, n) => node(bar, "i", "", n <= STAGES.indexOf(o.status) ? "on" : ""));
+    }
+  }
+}
+async function stream(response, cb) {
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buf = "";
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += value;
+    const parts = buf.split("\n");
+    buf = parts.pop();
+    for (const line of parts)
+      if (line) cb(JSON.parse(line.replace(/^data: /, "")));
+  }
+}
+const seen = {};
+async function track() {
+  watch?.abort();
+  watch = new AbortController();
+  try {
+    const r = await fetch("/api/events", {
+      headers: { Authorization: "Bearer " + token },
+      signal: watch.signal,
+    });
+    if (r.ok)
+      await stream(r, ({ order, live }) => {
+        drawOrders(live, order);
+        for (const o of order && !live.some((x) => x.order_id === order.order_id) ? [...live, order] : live) {
+          // The first sight of an order is its current state. Only later changes are news.
+          const old = seen[o.order_id];
+          seen[o.order_id] = o.status;
+          if (old && old !== o.status)
+            message(`${o.items[0].restaurant}: ${sentence(o.status)}`, "status news");
+        }
+      });
+  } catch (e) {
+    if (e.name !== "AbortError") {
+      $("tracking").hidden = false;
+      $("tracking").textContent = "Live updates stopped. Say track my order to check.";
+    }
+  }
+}
+
+// Chat
+
+function suggestions(list) {
+  document.querySelectorAll(".replies").forEach((el) => el.remove());
+  if (!list.length) return;
+  const box = node($("feed"), "div", "", "chips replies");
+  for (const text of list)
+    button(box, text, "chip", () =>
+      text === "Set my location" ? openLocation() : ask(text),
+    );
+  scrollFeed();
+}
+function noteTurn(question, answer) {
+  context = [...context, { question: question.slice(0, 800), answer: answer.slice(0, 1200) }].slice(-3);
+}
+async function ask(text) {
+  if (busy || !text.trim()) return;
+  busy = true;
+  const held = ticket;
+  $("text").value = "";
+  $("activity").textContent = "Genie is checking the kitchens…";
+  message(text, "bubble me");
+  suggestions([]);
+  stale();
+  const steps = message("", "steps", "details"),
+    used = node(steps, "summary", "Checking"),
+    trace = node(steps, "div", "", "trace"),
+    answer = message("");
+  let done;
+  try {
+    const res = await api("chat", {
+      text,
+      confirmation_id: held,
+      previous,
+      context,
+      offers,
+      pending,
+      payment,
+    });
+    await stream(res, (e) => {
+      if (e.tool)
+        trace.textContent +=
+          (trace.textContent ? "\n" : "") + (e.ok ? "✓ " : "× ") + e.summary;
+      if (e.delta) answer.textContent += e.delta;
+      if (e.error) answer.textContent = e.error;
+      if (e.message) done = e;
+      scrollFeed();
+    });
+    if (done) await finish(done, text, used, trace, answer);
+  } catch (e) {
+    answer.textContent = e.message;
+  } finally {
+    busy = false;
+    $("activity").textContent = "";
+    // A stated allergy or a new place may have changed the profile.
+    if (token) profile = await json("profile");
+    await refresh();
+    scrollFeed();
+  }
+}
+async function finish(e, text, used, trace, answer) {
+  answer.textContent = e.lead || e.message;
+  ticket = e.result?.confirmation_id || "";
+  offers = e.offers;
+  pending = e.pending;
+  payment = e.payment || payment;
+  const by = e.usage?.fallback
+    ? "Backup rules (model unavailable)"
+    : e.usage?.requests
+      ? `${e.usage.model} · ${e.usage.requests} model calls`
+      : "Rules";
+  const calls = trace.textContent.split("\n").filter(Boolean).length;
+  used.parentNode.hidden = !calls && !e.usage?.requests;
+  used.textContent = `${by} · ${calls} step${calls === 1 ? "" : "s"}`;
+  if (e.notice) {
+    const box = node($("feed"), "div", "", "notice");
+    const face = node(box, "img");
+    face.src = "/brand/genie-careful.svg";
+    face.alt = "";
+    node(box, "span", e.notice);
+  }
+  if (e.cards.length) shelf($("feed"), e.cards, "Restaurants that match");
+  if (ticket) payCard(e.result, e.result.ok === false);
+  suggestions(e.suggest);
+  if (e.result?.order || /^clear( cart)?$/i.test(text.trim())) {
+    previous = "";
+    context = [];
+  } else if (!e.usage?.error && !/^(yes|confirm|no|haan|place order|yes please)$/i.test(text.trim())) {
+    noteTurn(text, e.message);
+  }
+  if (trace.textContent.includes("search_restaurants") && e.result?.items?.length && !previous)
+    previous = text;
+  if (e.result?.order) track();
+  if (e.menu) await openMenu(e.menu);
+  if (e.open === "location") openLocation();
+  if (e.open === "memory") openMemory();
+  if (voice && window.speechSynthesis)
+    speechSynthesis.speak(new SpeechSynthesisUtterance(answer.textContent));
+}
+$("compose").onsubmit = (e) => {
+  e.preventDefault();
+  ask($("text").value);
+};
+// Openers follow the clock. A past order adds "My usual".
+async function welcome() {
+  const h = new Date().getHours(),
+    meal =
+      h < 11
+        ? ["Idli under ₹200", "Something quick and mild"]
+        : h < 16
+          ? ["Veg thali", "A light lunch under ₹300"]
+          : h < 19
+            ? ["Street food under ₹150", "Something sweet"]
+            : ["Spicy dinner under ₹300", "Dosa for two"];
+  const chips = [...meal, "Surprise me", "Kuch teekha 300 ke andar"];
+  const [past, home] = await Promise.all([json("usual"), json("home")]);
+  if (past.items.length) chips.unshift("My usual from " + past.items[0].restaurant);
+  $("openers").replaceChildren();
+  for (const c of chips) button($("openers"), c, "chip", () => ask(c));
+  $("near").replaceChildren();
+  $("near").hidden = !home.cards.length || $("hero").hidden;
+  node($("near"), "h2", "Open near you");
+  shelf($("near"), home.cards, "Open near you");
+}
+$("checkout").onclick = () => ask("checkout cart " + current().number);
+$("clear").onclick = () => ask("clear cart " + current().number);
+
+// Location
+
+async function openLocation() {
+  const data = await json("places");
+  areas = data.areas;
+  $("place-error").textContent = "";
+  $("city").replaceChildren(...Object.keys(areas).map((c) => new Option(c)));
+  $("city").value = profile.city;
+  fillAreas();
+  const area = areas[profile.city].find((a) => profile.address.includes(a));
+  $("area").value = area || "";
+  $("address").value = area === profile.address || profile.address === "City centre" || profile.address.startsWith("Current location") ? "" : profile.address;
+  $("label").value = "";
+  $("saved").replaceChildren();
+  for (const s of data.saved) {
+    const row = node($("saved"), "div", "", "row saved");
+    const go = button(row, "", "btn saved-go", () => move({ label: s.label }));
+    node(go, "strong", s.label);
+    node(go, "span", `${s.address}, ${s.city}`, "card-facts");
+    button(row, "Forget", "btn", async () => {
+      await api("places/" + encodeURIComponent(s.label), undefined, "DELETE");
+      openLocation();
+    }).ariaLabel = "Forget " + s.label;
+  }
+  if (!$("location").open) $("location").showModal();
+}
+function fillAreas() {
+  $("area").replaceChildren(
+    new Option("City centre", ""),
+    ...areas[$("city").value].map((a) => new Option(a)),
+  );
+}
+$("city").onchange = fillAreas;
+async function move(place) {
+  $("place-error").textContent = "";
+  try {
+    const r = await json("location", place);
+    profile = r.profile;
+    sessionStorage.located = "1";
+    $("location").close();
+    stale();
+    offers = [];
+    await refresh();
+    if ($("hero").hidden) {
+      message(r.message);
+      noteTurn("Change my location", r.message);
+      suggestions(["Show me what's open", "What's the fastest?"]);
+    } else await welcome();
+  } catch (e) {
+    $("place-error").textContent = e.message;
+  }
+}
+$("place").onsubmit = (e) => {
+  e.preventDefault();
+  move({
+    city: $("city").value,
+    area: $("area").value,
+    address: $("address").value.trim(),
+    label: $("label").value.trim(),
+  });
+};
+$("locate").onclick = () => {
+  $("place-error").textContent = "";
+  if (!navigator.geolocation) {
+    $("place-error").textContent = "This browser can't share a location. Pick an area instead.";
+    return;
+  }
+  $("locate").textContent = "Finding you…";
+  const over = () => ($("locate").textContent = "Use my current location");
+  navigator.geolocation.getCurrentPosition(
+    (p) => {
+      over();
+      move({ lat: p.coords.latitude, lng: p.coords.longitude });
+    },
+    () => {
+      over();
+      $("place-error").textContent = "I couldn't get your location. Pick an area instead.";
+    },
+    { timeout: 10000, maximumAge: 60000 },
+  );
+};
+$("loc").onclick = openLocation;
+
+// Memory
+
+function choices(box, chosen) {
+  box.querySelectorAll("label").forEach((x) => x.remove());
+  for (const a of ALLERGENS) {
+    const label = node(box, "label", "", "check");
+    const input = node(label, "input");
+    input.type = "checkbox";
+    input.value = a;
+    input.checked = chosen.includes(a) || (chosen.includes("nut") && /nut/.test(a));
+    label.append(sentence(a));
+  }
+}
+const ticked = (box) => [...box.querySelectorAll(":checked")].map((x) => x.value);
+async function openMemory() {
+  const data = await json("memory");
+  for (const id of ["warning", "person-error"]) $(id).textContent = "";
+  for (const id of ["diet", "person-diet"])
+    $(id).replaceChildren(...Object.entries(DIETS).map(([k, v]) => new Option(v, k)));
+  $("diet").value = profile.diet;
+  $("budget").value = profile.budget;
+  choices($("mine"), profile.allergens);
+  $("taste").textContent = data.taste.orders
+    ? `From your last orders: you like ${data.taste.cuisines.join(", ")}, and often pick ${data.taste.dishes.join(", ")}. I use this to order suggestions.`
+    : "After your first order I also learn which cuisines and dishes you like.";
+  $("people").replaceChildren();
+  for (const p of data.people) {
+    const row = node($("people"), "div", "", "row saved");
+    const text = node(row, "div");
+    node(text, "strong", p.name);
+    node(
+      text,
+      "span",
+      [DIETS[p.diet] || "Diet not set", ...p.allergens.map((a) => "no " + words(a))].join(" · "),
+      "card-facts",
+    );
+    button(row, "Edit", "btn", () => editPerson(p)).ariaLabel = "Edit " + p.name;
+    button(row, "Forget", "btn", async () => {
+      await api("people/" + encodeURIComponent(p.name), undefined, "DELETE");
+      stale();
+      await refresh();
+      openMemory();
+    }).ariaLabel = "Forget " + p.name;
+  }
+  editPerson({ name: "", diet: "veg", allergens: [] });
+  if (!$("modal").open) $("modal").showModal();
+}
+function editPerson(p) {
+  $("person-name").value = p.name;
+  $("person-diet").value = p.diet || "veg";
+  choices($("theirs"), p.allergens);
+  if (p.name) $("person-name").focus();
+}
+$("edit").onclick = openMemory;
+$("details").onsubmit = async (e) => {
+  e.preventDefault();
+  try {
+    const { removed } = await json(
+      "profile",
+      { ...profile, diet: $("diet").value, budget: +$("budget").value, allergens: ticked($("mine")) },
+      "PUT",
+    );
+    profile = await json("profile");
+    stale();
+    offers = [];
+    await refresh();
+    $("modal").close();
+    if (removed.length) message(`Saved. I removed ${removed.join(", ")} because it no longer suits you.`);
+    else if (!$("hero").hidden) await welcome();
+  } catch (e) {
+    $("warning").textContent = e.message;
+  }
+};
+$("person").onsubmit = async (e) => {
+  e.preventDefault();
+  try {
+    const { removed } = await json(
+      "people",
+      { name: $("person-name").value.trim(), diet: $("person-diet").value, allergens: ticked($("theirs")) },
+      "PUT",
+    );
+    stale();
+    await refresh();
+    await openMemory();
+    if (removed.length) $("person-error").textContent = `Removed from the cart: ${removed.join(", ")}.`;
+  } catch (e) {
+    $("person-error").textContent = e.message;
+  }
+};
+for (const el of document.querySelectorAll("[data-close]"))
+  el.onclick = () => el.closest("dialog").close();
+
+$("account").onclick = async () => {
+  if (sessionStorage.member) await json("logout", {});
+  sessionStorage.clear();
+  location.href = "/login";
+};
+const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+$("mic").hidden = !Recognition;
+$("mic").onclick = () => {
+  const rec = new Recognition();
+  rec.lang = "en-IN";
+  voice = true;
+  rec.onresult = (e) => {
+    $("text").value = e.results[0][0].transcript;
+    $("text").focus();
+  };
+  rec.onend = () => {
+    $("activity").textContent = "Check what I heard, then press send.";
+  };
+  rec.start();
+  $("activity").textContent = "Listening…";
+};
+(async () => {
+  if (!entered) return;
+  if (!token) remember(await json("eval/token", initial));
+  profile = await json("profile");
+  await refresh();
+  await welcome();
+  const { orders } = await json("orders");
+  if (orders.length) track();
+  // Food apps ask where you are first. Members gave an address when they signed up.
+  if (profile.lat == null && profile.address === "City centre" && !sessionStorage.located) {
+    sessionStorage.located = "1";
+    openLocation();
+  }
+})();

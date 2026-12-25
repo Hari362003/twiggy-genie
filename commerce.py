@@ -1,0 +1,406 @@
+"""Carts, orders and tool dispatch, shared by both transports."""
+
+import json
+import os
+import secrets
+import time
+from typing import Annotated, Literal
+
+from pydantic import Field, ValidationError, validate_call
+
+from domain import (
+    NO_CAP,
+    CartSummary,
+    Diet,
+    Order,
+    Payment,
+    PolicyError,
+    Result,
+    broken,
+    check,
+    dishes,
+    item,
+    menu,
+    restaurants,
+    search,
+)
+from store import MAX_CARTS, Cart, carts, eater, transaction, user
+
+STEPS = ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"]
+STEP_SECONDS = max(1, int(os.getenv("STEP_SECONDS", "30")))
+HIGH_VALUE = 2000
+STRICT_BUDGET = os.getenv("STRICT_BUDGET", "0") == "1"
+
+
+def status(row):
+    return (
+        "CANCELLED"
+        if row["cancelled"]
+        else STEPS[min(4, max(0, int((time.time() - row["placed"]) / STEP_SECONDS)))]
+    )
+
+
+def snapshot(p, cart):
+    lines = []
+    for key, count in cart.lines.items():
+        check(p, dishes[key])
+        lines.append(item(dishes[key], p, count))
+    total = sum(i.quantity * i.price for i in lines)
+    reasons = []
+    if total > p.budget:
+        if STRICT_BUDGET:
+            raise PolicyError(f"₹{total} exceeds your ₹{p.budget} budget.")
+        reasons.append(f"over your ₹{p.budget} budget")
+    if total > HIGH_VALUE:
+        reasons.append(f"above ₹{HIGH_VALUE:,}")
+    return Result(
+        items=lines,
+        total=total,
+        needs_extra_confirmation=bool(reasons),
+        extra_confirmation_reasons=reasons,
+        address=p.address,
+        cart=cart.number,
+        people=cart.people,
+    )
+
+
+def save(db, uid, cart):
+    """Store one cart. Any open confirmation stops being valid."""
+    write(db, uid, cart)
+    revoke(db, uid)
+
+
+def write(db, uid, cart):
+    db.execute(
+        "INSERT INTO carts VALUES(?,?,?,?,?) ON CONFLICT(uid,number) DO UPDATE SET "
+        "lines=excluded.lines,people=excluded.people,limits=excluded.limits",
+        (uid, cart.number, *map(json.dumps, (cart.lines, cart.people, cart.limits))),
+    )
+
+
+def revoke(db, uid):
+    db.execute(
+        "UPDATE users SET ticket=NULL,ticket_cart=NULL,expires=NULL,extra=0 WHERE id=?",
+        (uid,),
+    )
+
+
+def activate(db, uid, number):
+    db.execute("UPDATE users SET active=? WHERE id=?", (number, uid))
+
+
+def home(cart):
+    """The restaurant a cart belongs to."""
+    key = next(iter(cart.lines), None)
+    return restaurants[dishes[key]["restaurant_id"]] if key else None
+
+
+def summaries(db, uid):
+    """Every cart that holds something, plus the one in use."""
+    active = db.execute("SELECT active FROM users WHERE id=?", (uid,)).fetchone()[0]
+    found = carts(db, uid)
+    found.setdefault(active, Cart(active))
+    rows = []
+    for number, cart in sorted(found.items()):
+        if not cart.lines and number != active:
+            continue
+        p, r = eater(db, uid, cart), home(cart)
+        row = CartSummary(
+            number=number, active=number == active, people=cart.people,
+            quantity=sum(cart.lines.values()),
+            total=sum(dishes[k]["price"] * n for k, n in cart.lines.items()),
+        )  # fmt: skip
+        if r:
+            row.restaurant_id, row.restaurant, row.city = r["id"], r["name"], r["city"]
+            row.eta = max(item(dishes[k], p).eta for k in cart.lines)
+            try:
+                snapshot(p, cart)
+            except PolicyError as e:
+                row.problem = str(e)
+        rows.append(row)
+    return rows
+
+
+def free_number(found):
+    """The lowest cart number with nothing in it."""
+    used = {n for n, c in found.items() if c.lines}
+    for n in range(1, MAX_CARTS + 1):
+        if n not in used:
+            return n
+    raise PolicyError(f"You already have {MAX_CARTS} carts. Order or clear one first.")
+
+
+def cart_for(uid, restaurant_id):
+    """The cart a dish from this restaurant belongs in, for the people now being served."""
+    with transaction() as db:
+        cart = user(db, uid)[2]
+        if not cart.lines or home(cart)["id"] == restaurant_id:
+            return cart.number
+        found = carts(db, uid)
+        for n, c in found.items():
+            if c.lines and home(c)["id"] == restaurant_id and c.people == cart.people:
+                return n
+        return free_number(found)
+
+
+Qty = Annotated[int, Field(ge=1, le=99)]
+CartNumber = Annotated[int, Field(ge=0, le=MAX_CARTS)]
+Action = Literal["add", "set", "remove", "replace", "clear"]
+Sort = Literal["rating", "price", "eta"]
+
+
+def known_cart(db, uid, number):
+    """Refuse a cart number the user does not have. 0 is always the cart in use."""
+    if number:
+        active = db.execute("SELECT active FROM users WHERE id=?", (uid,)).fetchone()[0]
+        cart = carts(db, uid).get(number)
+        if number != active and not (cart and cart.lines):
+            raise PolicyError(f"There is no cart {number}.")
+
+
+@validate_call
+def add_to_cart(
+    uid: int,
+    dish_id: str,
+    quantity: Qty = 1,
+    action: Action = "add",
+    replace_id: str = "",
+    max_total: int | None = None,
+    exclude: list[str] = [],
+    cart: CartNumber = 0,
+) -> Result:
+    with transaction(True) as db:
+        if action != "add":
+            known_cart(db, uid, cart)
+        current = user(db, uid)[2]
+        _, p, basket = user(db, uid, cart)
+        if not basket.lines and basket.number != current.number:
+            # A new cart is for the same people, with the same limits, until told otherwise.
+            basket = Cart(basket.number, people=current.people, limits=current.limits)
+            p = eater(db, uid, basket)
+        lines = basket.lines
+        before = sum(dishes[k]["price"] * n for k, n in lines.items())
+        if action == "clear":
+            basket = Cart(basket.number)
+            lines, p = basket.lines, eater(db, uid, basket)
+        elif action == "remove":
+            if dish_id not in lines:
+                raise PolicyError("Dish is not in the cart.")
+            del lines[dish_id]
+        else:
+            if dish_id not in dishes:
+                raise PolicyError("Unknown dish.")
+            check(p, dishes[dish_id])
+            if action == "replace":
+                if replace_id not in lines:
+                    raise PolicyError("Select an existing dish to swap.")
+                del lines[replace_id]
+            if any(
+                dishes[k]["restaurant_id"] != dishes[dish_id]["restaurant_id"]
+                for k in lines
+            ):
+                raise PolicyError(
+                    f"Cart {basket.number} is from {home(basket)['name']}. Clear the cart before "
+                    "changing restaurants, or add this to another cart number."
+                )
+            lines[dish_id] = quantity + (
+                lines.get(dish_id, 0) if action == "add" else 0
+            )
+            if lines[dish_id] > 99:
+                raise PolicyError("Maximum 99 per dish.")
+        result = snapshot(p, basket)
+        # Limits stated in the conversation cover the whole cart, not only the new line, and are
+        # kept with it. Making a cart smaller is always allowed.
+        if action not in ("remove", "clear"):
+            stored = basket.limits
+            cap = max_total if max_total is not None else stored.get("max_price")
+            if cap is not None and cap < NO_CAP and result.total > max(cap, 0):
+                if result.total >= before:
+                    raise PolicyError(
+                        f"That makes the cart ₹{result.total}, over your requested budget of ₹{cap}. Cart unchanged."
+                    )
+            rules = {"exclude": [*exclude, *stored.get("exclude", [])], "diet": stored.get("diet")}  # fmt: skip
+            if issue := broken(rules, result.items, 0):
+                raise PolicyError(issue + " Cart unchanged.")
+        save(db, uid, basket)
+        activate(db, uid, basket.number)
+        result.carts = summaries(db, uid)
+        return result
+
+
+@validate_call
+def view_cart(uid: int, cart: CartNumber = 0) -> Result:
+    with transaction() as db:
+        known_cart(db, uid, cart)
+        _, p, basket = user(db, uid, cart)
+        result = snapshot(p, basket)
+        result.carts = summaries(db, uid)
+        return result
+
+
+@validate_call
+def preview_order(uid: int, cart: CartNumber = 0) -> Result:
+    with transaction(True) as db:
+        known_cart(db, uid, cart)
+        _, p, basket = user(db, uid, cart)
+        if not basket.lines:
+            raise PolicyError("Your cart is empty.")
+        result = snapshot(p, basket)
+        if issue := broken(basket.limits, result.items, result.total):
+            raise PolicyError(issue)
+        result.confirmation_id = secrets.token_urlsafe(24)
+        result.expires_at = time.time() + 300
+        db.execute(
+            "UPDATE users SET ticket=?,ticket_cart=?,active=?,expires=?,extra=0 WHERE id=?",
+            (
+                result.confirmation_id,
+                basket.number,
+                basket.number,
+                result.expires_at,
+                uid,
+            ),
+        )
+        return result
+
+
+@validate_call
+def place_order(
+    uid: int, confirmation_id: str, payment_method: Payment = "cod"
+) -> Result:
+    """Orders exactly the cart that was previewed. Payment is recorded, never taken."""
+    with transaction(True) as db:
+        u = user(db, uid)[0]
+        if (
+            not confirmation_id
+            or confirmation_id != u["ticket"]
+            or time.time() >= u["expires"]
+        ):
+            raise PolicyError("Invalid or expired confirmation. Preview again.")
+        _, p, basket = user(db, uid, u["ticket_cart"])
+        if not basket.lines:
+            raise PolicyError("Invalid or expired confirmation. Preview again.")
+        result = snapshot(p, basket)
+        if issue := broken(basket.limits, result.items, result.total):
+            raise PolicyError(issue)
+        if result.needs_extra_confirmation and not u["extra"]:
+            # Consume the first approval. Its retry cannot stand in for a second yes.
+            result.confirmation_id = secrets.token_urlsafe(24)
+            db.execute(
+                "UPDATE users SET extra=1, ticket=? WHERE id=?",
+                (result.confirmation_id, uid),
+            )
+            result.expires_at = u["expires"]
+            result.ok = False
+            result.error = (
+                f"NOT PLACED. ₹{result.total} is "
+                + " and ".join(result.extra_confirmation_reasons)
+                + ". Ask the user to confirm again, then call place_order with the new confirmation_id."
+            )
+            return result
+        order = Order(
+            order_id=secrets.token_hex(8),
+            status="PLACED",
+            items=result.items,
+            total=result.total,
+            address=p.address,
+            eta=max(i.eta for i in result.items),
+            cart=basket.number,
+            people=basket.people,
+            payment_method=payment_method,
+        )
+        db.execute(
+            "INSERT INTO orders(id,uid,placed,payload) VALUES(?,?,?,?)",
+            (order.order_id, uid, time.time(), order.model_dump_json()),
+        )
+        save(db, uid, Cart(basket.number))
+        waiting = [c for c in summaries(db, uid) if c.quantity and not c.problem]
+        if waiting:
+            activate(db, uid, waiting[0].number)
+        return Result(order=order, carts=waiting)
+
+
+def orders(uid, limit=20):
+    """Recent orders, newest first, with their current status."""
+    with transaction() as db:
+        rows = db.execute(
+            "SELECT * FROM orders WHERE uid=? ORDER BY placed DESC LIMIT ?",
+            (uid, limit),
+        ).fetchall()
+    found = []
+    for row in rows:
+        order = Order.model_validate_json(row["payload"])
+        order.status = status(row)
+        found.append(order)
+    return found
+
+
+def lookup(uid, order_id="", cancel=False):
+    with transaction(cancel) as db:
+        row = db.execute(
+            "SELECT * FROM orders WHERE uid=? AND (id=? OR ?='') ORDER BY placed DESC LIMIT 1",
+            (uid, order_id, order_id),
+        ).fetchone()
+        if not row:
+            raise PolicyError("Order not found.")
+        order = Order.model_validate_json(row["payload"])
+        order.status = status(row)
+        if cancel:
+            if not order_id or order.status not in STEPS[:2]:
+                raise PolicyError("Cannot cancel this order.")
+            db.execute(
+                "UPDATE orders SET cancelled=1 WHERE uid=? AND id=?", (uid, order_id)
+            )
+            order.status = "CANCELLED"
+        return Result(order=order)
+
+
+@validate_call
+def search_restaurants(
+    uid: int,
+    query: str = "",
+    cuisine: str = "",
+    restaurant_id: str = "",
+    max_price: int = 100000,
+    min_rating: float = 0,
+    max_eta: int = 10000,
+    min_spice: int = 0,
+    max_spice: int = 5,
+    diet: Diet | None = None,
+    exclude: list[str] = [],
+    limit: Annotated[int, Field(ge=1, le=500)] = 12,
+    restaurant_name: str = "",
+    offset: Annotated[int, Field(ge=0)] = 0,
+    sort: Sort = "rating",
+    veg_only: bool = False,
+) -> Result:
+    params = locals().copy()
+    del params["uid"]
+    with transaction() as db:
+        _, p, _ = user(db, uid)
+    return search(p, **params)
+
+
+def execute(uid, name, **args):
+    try:
+        match name:
+            case "search_restaurants":
+                return search_restaurants(uid, **args)
+            case "get_menu":
+                with transaction() as db:
+                    return menu(user(db, uid)[1], args["restaurant_id"])
+            case "add_to_cart":
+                return add_to_cart(uid, **args)
+            case "view_cart":
+                return view_cart(uid, **args)
+            case "preview_order":
+                return preview_order(uid, **args)
+            case "place_order":
+                return place_order(uid, **args)
+            case "track_order" | "cancel_order":
+                return lookup(uid, args.get("order_id", ""), name == "cancel_order")
+            case _:
+                raise PolicyError("Unknown tool.")
+    except PolicyError as e:
+        return Result(ok=False, error=str(e))
+    except (TypeError, KeyError, ValidationError):
+        return Result(ok=False, error="Invalid tool arguments.")

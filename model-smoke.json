@@ -1,0 +1,136 @@
+[
+  {
+    "text": "Order one dosa",
+    "trace": [
+      "search_restaurants",
+      "add_to_cart",
+      "preview_order",
+      "place_order"
+    ],
+    "usage": {
+      "model": "qwen-local",
+      "requests": 2,
+      "prompt_tokens": 845,
+      "completion_tokens": 42,
+      "decisions": [
+        {
+          "tool": "search_restaurants",
+          "args": {
+            "query": "dosa",
+            "cuisine": "veg"
+          }
+        },
+        {
+          "tool": "add_to_cart",
+          "args": {
+            "dish_id": "D2118",
+            "quantity": 1
+          }
+        }
+      ],
+      "guided": true
+    },
+    "message": "Sweet Corner 85 · 17 min\n1 × Masala Dosa (Large) · ₹272\nTotal ₹272. Reply yes to place this order.",
+    "approval_status": "PLACED"
+  },
+  {
+    "text": "Order a spicy vegetarian meal under 300",
+    "trace": [
+      "search_restaurants",
+      "add_to_cart",
+      "preview_order",
+      "place_order"
+    ],
+    "usage": {
+      "model": "qwen-local",
+      "requests": 2,
+      "prompt_tokens": 860,
+      "completion_tokens": 52,
+      "decisions": [
+        {
+          "tool": "search_restaurants",
+          "args": {
+            "query": "spicy vegetarian",
+            "cuisine": "veg",
+            "max_price": 300
+          }
+        },
+        {
+          "tool": "add_to_cart",
+          "args": {
+            "dish_id": "D1216",
+            "quantity": 1
+          }
+        }
+      ],
+      "guided": true
+    },
+    "message": "Chaat House 49 · 43 min\n1 × Kadai Paneer (Combo) · ₹184\nTotal ₹184. Reply yes to place this order.",
+    "approval_status": "PLACED"
+  },
+  {
+    "text": "Get me paneer under 450",
+    "trace": [
+      "search_restaurants",
+      "add_to_cart",
+      "preview_order",
+      "place_order"
+    ],
+    "usage": {
+      "model": "qwen-local",
+      "requests": 2,
+      "prompt_tokens": 854,
+      "completion_tokens": 51,
+      "decisions": [
+        {
+          "tool": "search_restaurants",
+          "args": {
+            "query": "paneer",
+            "cuisine": "veg",
+            "max_price": 450
+          }
+        },
+        {
+          "tool": "add_to_cart",
+          "args": {
+            "dish_id": "D1656",
+            "quantity": 1
+          }
+        }
+      ],
+      "guided": true
+    },
+    "message": "Dragon Hub 67 · 41 min\n1 × Chilli Paneer · ₹409\nTotal ₹409. Reply yes to place this order.",
+    "approval_status": "PLACED"
+  },
+  {
+    "text": "Show my cart",
+    "trace": [
+      "view_cart"
+    ],
+    "usage": {
+      "model": "qwen-local",
+      "requests": 1,
+      "prompt_tokens": 624,
+      "completion_tokens": 16,
+      "decisions": [
+        {
+          "tool": "view_cart",
+          "args": {}
+        }
+      ]
+    },
+    "message": "Your cart is empty."
+  },
+  {
+    "text": "something nice",
+    "trace": [],
+    "usage": {
+      "model": "qwen-local",
+      "requests": 1,
+      "prompt_tokens": 623,
+      "completion_tokens": 23
+    },
+    "message": "Sure, let's start with a search for dishes. Could you please specify the cuisine you're interested in?"
+  }
+]

@@ -1,0 +1,680 @@
+/* Twiggy Genie components. Values come from tokens.css. */
+.btn {
+  font: 600 15px/1.4 var(--font-body);
+  min-height: 44px;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--brinjal);
+  cursor: pointer;
+}
+.btn:hover {
+  background: var(--brinjal-100);
+}
+.btn:disabled {
+  background: var(--steel-100);
+  color: var(--masala);
+  cursor: default;
+}
+.btn.primary {
+  width: 100%;
+  background: var(--brinjal);
+  color: var(--on-brinjal);
+}
+.btn.primary:hover {
+  background: var(--brinjal-dark);
+}
+.btn.primary:disabled {
+  background: var(--steel-100);
+  color: var(--masala);
+}
+:where(button, input, select, a):focus-visible {
+  outline: 3px solid var(--brinjal);
+  outline-offset: 2px;
+}
+
+.chip {
+  font: 600 15px/1.4 var(--font-body);
+  min-height: 44px;
+  padding: 8px 18px;
+  border: 1.5px solid var(--brinjal);
+  border-radius: var(--radius-dome);
+  background: var(--rice);
+  color: var(--brinjal);
+  cursor: pointer;
+}
+.chip:hover {
+  background: var(--brinjal);
+  color: var(--on-brinjal);
+}
+
+.bubble {
+  align-self: flex-start;
+  max-width: min(88%, 620px);
+  padding: 12px 18px;
+  border-radius: var(--radius-lg) var(--radius-lg) var(--radius-lg) 6px;
+  background: var(--turmeric-100);
+  color: var(--ink);
+  font: 400 16px/1.5 var(--font-body);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.bubble.me {
+  align-self: flex-end;
+  border-radius: var(--radius-lg) var(--radius-lg) 6px var(--radius-lg);
+  background: var(--brinjal);
+  color: var(--on-brinjal);
+}
+.bubble:empty::after {
+  content: "● ● ●";
+  font-size: 10px;
+  letter-spacing: 2px;
+  color: var(--masala);
+}
+
+.trace {
+  align-self: flex-start;
+  max-width: 100%;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--steel-100);
+  color: var(--masala);
+  font: 400 12px/1.6 var(--font-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.trace:empty {
+  display: none;
+}
+
+.composer {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 6px 6px 6px 22px;
+  border: 1.5px solid var(--steel-500);
+  border-radius: var(--radius-dome);
+  background: var(--rice);
+}
+.composer:focus-within {
+  border-color: var(--brinjal);
+  box-shadow: 0 0 0 1.5px var(--brinjal);
+}
+.composer input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--ink);
+  font: 400 16px/1.5 var(--font-body);
+}
+.composer input::placeholder {
+  color: var(--masala);
+  opacity: 1;
+}
+.round {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--brinjal);
+  cursor: pointer;
+}
+.round:hover {
+  background: var(--brinjal-100);
+}
+.round.send {
+  background: var(--turmeric);
+}
+.round.send:hover {
+  background: var(--brinjal);
+  color: var(--turmeric);
+}
+
+/* The cart is a kitchen order ticket: dashed rules and a torn bottom edge. */
+.ticket {
+  padding: var(--space-6) var(--space-6) 38px;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: var(--rice);
+  color: var(--ink);
+  font: 400 16px/1.5 var(--font-body);
+  --tear: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 20px 100%;
+  -webkit-mask: var(--tear);
+  mask: var(--tear);
+}
+.ticket h2 {
+  margin: 0;
+  font: 700 22px/1.2 var(--font-display);
+}
+.ticket .row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.ticket .rule {
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 2px dashed var(--steel-300);
+}
+.ticket p {
+  margin: 2px 0 var(--space-3);
+  color: var(--masala);
+  font-size: 13px;
+}
+.ticket .amount {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ticket .total {
+  font: 700 22px/1.2 var(--font-display);
+}
+.ticket .empty {
+  padding: var(--space-6) 0;
+  text-align: center;
+  font-weight: 600;
+}
+.ticket .empty p {
+  font-weight: 400;
+  margin-bottom: 0;
+}
+.count {
+  display: inline-block;
+  min-width: 28px;
+  padding: 3px 8px;
+  border-radius: var(--radius-dome);
+  background: var(--brinjal-100);
+  color: var(--brinjal);
+  font: 600 14px/1.4 var(--font-body);
+  text-align: center;
+  vertical-align: 2px;
+}
+
+.status {
+  padding: 12px 16px;
+  border-radius: var(--radius-md);
+  background: var(--coriander-100);
+  color: var(--coriander);
+  font: 600 15px/1.4 var(--font-body);
+}
+.status::before {
+  content: "";
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.field {
+  display: block;
+  margin-top: var(--space-3);
+  color: var(--ink);
+  font: 600 15px/1.4 var(--font-body);
+}
+.field input,
+.field select {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin-top: var(--space-1);
+  padding: 9px 12px;
+  border: 1.5px solid var(--steel-500);
+  border-radius: var(--radius-sm);
+  background: var(--rice);
+  color: var(--ink);
+  font: 400 16px/1.4 var(--font-body);
+}
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 32px;
+  color: var(--ink);
+  font: 400 15px/1.4 var(--font-body);
+}
+.check input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--brinjal);
+}
+.error {
+  margin: var(--space-3) 0;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--chilli-100);
+  color: var(--chilli);
+  font: 600 15px/1.4 var(--font-body);
+}
+.error:empty {
+  display: none;
+}
+.error::before {
+  content: "!";
+  display: inline-block;
+  width: 20px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--chilli);
+  color: var(--rice);
+  text-align: center;
+  line-height: 20px;
+}
+
+.tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border-radius: var(--radius-md);
+  background: var(--steel-100);
+}
+.tabs .btn {
+  min-height: 40px;
+  padding: 8px;
+  border-radius: 12px;
+}
+.tabs .btn[aria-pressed="true"] {
+  background: var(--brinjal);
+  color: var(--on-brinjal);
+}
+.ticket .total + .btn {
+  margin-top: var(--space-4);
+}
+.btn.outline {
+  width: 100%;
+  border: 1.5px solid var(--brinjal);
+}
+.btn.add {
+  flex: none;
+  min-width: 72px;
+  border: 1.5px solid var(--brinjal);
+  background: var(--rice);
+}
+.btn.add:hover {
+  background: var(--brinjal);
+  color: var(--on-brinjal);
+}
+
+/* Restaurants side by side. The next card stays partly visible so the row reads as scrollable. */
+.shelf {
+  position: relative;
+  align-self: stretch;
+  min-width: 0;
+}
+.shelf-row {
+  display: flex;
+  gap: var(--space-3);
+  padding: 4px 4px 10px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+}
+.card {
+  display: flex;
+  flex: 0 0 236px;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1.5px solid var(--steel-300);
+  border-radius: var(--radius-md);
+  background: var(--rice);
+  scroll-snap-align: start;
+}
+.card:hover {
+  border-color: var(--brinjal);
+}
+.card-main {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0 0 var(--space-3);
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: 400 15px/1.4 var(--font-body);
+  text-align: left;
+  cursor: pointer;
+}
+.card-main:focus-visible {
+  outline-offset: -3px;
+}
+.art {
+  display: grid;
+  place-items: center;
+  height: 92px;
+  margin-bottom: 10px;
+  background: var(--turmeric-100);
+}
+.art svg {
+  width: 104px;
+  height: 78px;
+}
+.tag {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  padding: 3px 10px;
+  border-radius: var(--radius-dome);
+  background: var(--brinjal);
+  color: var(--on-brinjal);
+  font: 600 13px/1.4 var(--font-body);
+}
+.card-name,
+.card-main .card-facts {
+  display: block;
+  padding: 0 var(--space-3);
+}
+.card-name {
+  font-size: 16px;
+}
+.card-facts {
+  display: block;
+  color: var(--masala);
+  font: 400 14px/1.45 var(--font-body);
+}
+.card-dish {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-top: auto;
+  padding: var(--space-3);
+  border-top: 2px dashed var(--steel-300);
+  font: 400 15px/1.4 var(--font-body);
+}
+.dish-name {
+  display: block;
+}
+.slide {
+  position: absolute;
+  top: 78px;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--rice);
+  box-shadow: var(--shadow-pop);
+  color: var(--brinjal);
+  font: 600 26px/1 var(--font-body);
+  cursor: pointer;
+}
+.slide:hover {
+  background: var(--brinjal);
+  color: var(--on-brinjal);
+}
+.slide.back {
+  left: 6px;
+}
+.slide.next {
+  right: 6px;
+}
+
+/* The square and dot printed on Indian food packs, always with the word. */
+.kind {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font: 600 13px/1.4 var(--font-body);
+}
+.kind::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border: 1.5px solid currentColor;
+  border-radius: 1px;
+  background: radial-gradient(circle, currentColor 2.6px, #0000 3px);
+  padding: 1.5px;
+}
+.kind.veg {
+  color: var(--coriander);
+}
+.kind.nonveg {
+  color: var(--chilli);
+}
+.kind.egg {
+  color: var(--masala);
+}
+.dish {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  border-bottom: 2px dashed var(--steel-300);
+  font: 400 16px/1.4 var(--font-body);
+}
+
+.stepper {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  border: 1.5px solid var(--steel-500);
+  border-radius: var(--radius-dome);
+  font: 600 15px/1 var(--font-body);
+  font-variant-numeric: tabular-nums;
+}
+.stepper span {
+  min-width: 22px;
+  text-align: center;
+}
+.step {
+  width: 44px;
+  height: 40px;
+  border: 0;
+  border-radius: var(--radius-dome);
+  background: none;
+  color: var(--brinjal);
+  font: 600 20px/1 var(--font-body);
+  cursor: pointer;
+}
+.step:hover {
+  background: var(--brinjal-100);
+}
+.ticket .line {
+  margin-top: var(--space-3);
+}
+.ticket .stepper {
+  margin-top: 6px;
+}
+
+.carts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+.cart-tab {
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1.5px solid var(--steel-500);
+  border-radius: 12px;
+  background: var(--rice);
+  color: var(--brinjal);
+  font: 600 14px/1.4 var(--font-body);
+  cursor: pointer;
+}
+.cart-tab:hover {
+  background: var(--brinjal-100);
+}
+.cart-tab[aria-pressed="true"] {
+  border-color: var(--brinjal);
+  background: var(--brinjal);
+  color: var(--on-brinjal);
+}
+.cart-tab.new {
+  border-style: dashed;
+}
+.limits {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+  padding: 4px 4px 4px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--turmeric-100);
+  font-size: 14px;
+}
+
+/* A remembered allergy that changed this answer. */
+.notice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  align-self: flex-start;
+  max-width: min(100%, 620px);
+  padding: 10px 16px 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--chilli-100);
+  color: var(--ink);
+  font: 400 15px/1.45 var(--font-body);
+}
+.notice img {
+  flex: none;
+  width: 34px;
+  height: 35px;
+}
+
+.pay {
+  align-self: flex-start;
+  width: min(100%, 420px);
+  padding: 20px;
+  border: 1.5px solid var(--steel-300);
+  border-radius: var(--radius-lg);
+  background: var(--rice);
+  font: 400 16px/1.5 var(--font-body);
+}
+.pay h3 {
+  margin: 0;
+  font: 700 22px/1.2 var(--font-display);
+}
+.pay .row {
+  margin-top: var(--space-2);
+}
+.pay .amount {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.pay .total {
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 2px dashed var(--steel-300);
+  font: 700 22px/1.2 var(--font-display);
+}
+.pay > .btn:last-child {
+  width: 100%;
+  margin-top: var(--space-1);
+}
+.pay.old {
+  opacity: 0.6;
+}
+.ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: var(--space-4) 0;
+}
+.ways legend {
+  margin-bottom: var(--space-1);
+  padding: 0;
+  font-weight: 600;
+  font-size: 15px;
+}
+.way {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 40px;
+  font-size: 15px;
+  cursor: pointer;
+}
+.way input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--brinjal);
+}
+
+.status strong {
+  font-weight: 600;
+}
+.status-facts {
+  display: block;
+  margin-left: 18px;
+  font-weight: 400;
+  font-size: 14px;
+}
+.status.off {
+  background: var(--steel-100);
+  color: var(--masala);
+}
+.status.news {
+  align-self: flex-start;
+}
+.stages {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+  margin: 10px 0 2px;
+}
+.stages i {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--rice);
+}
+.stages .on {
+  background: var(--coriander);
+}
+
+.replies {
+  align-self: flex-start;
+  justify-content: flex-start;
+}
+.saved {
+  padding: 6px 0;
+  border-bottom: 2px dashed var(--steel-300);
+}
+.saved > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+.saved-go {
+  padding-left: 0;
+  text-align: left;
+}
+.pay + .replies:empty {
+  display: none;
+}
+.ticket .error {
+  margin-bottom: 0;
+}
+.steps {
+  align-self: flex-start;
+  max-width: 100%;
+  margin: calc(-1 * var(--space-2)) 0;
+  color: var(--masala);
+  font: 400 14px/1.4 var(--font-body);
+}
+.steps summary {
+  display: inline-block;
+  padding: 12px 4px;
+  cursor: pointer;
+}
+.steps summary::before {
+  content: "+ ";
+}
+.steps[open] summary::before {
+  content: "− ";
+}
+.pay.old > .btn {
+  display: none;
+}

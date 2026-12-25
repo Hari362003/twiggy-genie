@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Sign in · Twiggy Genie</title>
+    <link rel="icon" href="/brand/favicon.svg" type="image/svg+xml" />
+    <link rel="alternate icon" href="/brand/favicon-32.png" />
+    <link rel="apple-touch-icon" href="/brand/apple-touch-icon.png" />
+    <meta name="theme-color" content="#ffb81c" />
+    <link rel="stylesheet" href="/tokens.css" />
+    <link rel="stylesheet" href="/components.css" />
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body class="auth">
+    <main>
+      <a href="/login" class="brand"
+        ><img src="/brand/logo-on-turmeric.svg" alt="Twiggy Genie"
+      /></a>
+      <section>
+        <h1 id="title">Welcome back</h1>
+        <p id="lead">Sign in, then tell Genie what you feel like eating.</p>
+        <nav class="tabs" aria-label="Account">
+          <button type="button" class="btn" id="tab-login" aria-pressed="true">
+            Sign in</button
+          ><button type="button" class="btn" id="tab-signup" aria-pressed="false">
+            Create account
+          </button>
+        </nav>
+        <form id="form">
+          <label class="field"
+            >Email<input
+              type="email"
+              id="email"
+              autocomplete="email"
+              required
+          /></label>
+          <label class="field"
+            >Password<input
+              type="password"
+              id="password"
+              autocomplete="current-password"
+              minlength="8"
+              required
+          /></label>
+          <button type="button" class="btn" id="show" aria-pressed="false">
+            Show password
+          </button>
+          <fieldset id="extra" hidden disabled>
+            <div class="pair">
+              <label class="field"
+                >City<select id="city">
+                  <option>Bengaluru</option>
+                  <option>Mumbai</option>
+                  <option>Chennai</option>
+                  <option>Hyderabad</option>
+                  <option>Pune</option>
+                  <option>Delhi</option>
+                </select></label
+              ><label class="field"
+                >Diet<select id="diet">
+                  <option value="veg">Vegetarian</option>
+                  <option value="jain">Jain</option>
+                  <option value="eggetarian">Eggetarian</option>
+                  <option value="nonveg">Non-vegetarian</option>
+                </select></label
+              >
+            </div>
+            <label class="field"
+              >Delivery address<input
+                id="address"
+                autocomplete="street-address"
+                required
+            /></label>
+            <label class="field"
+              >Usual budget per order (₹)<input
+                id="budget"
+                type="number"
+                min="1"
+                max="100000"
+                value="500"
+                required
+            /></label>
+            <fieldset id="allergens">
+              <legend>Allergies</legend>
+              <label class="check"><input type="checkbox" value="peanut" />Peanut</label>
+              <label class="check"><input type="checkbox" value="tree_nut" />Tree nut</label>
+              <label class="check"><input type="checkbox" value="dairy" />Dairy</label>
+              <label class="check"><input type="checkbox" value="gluten" />Gluten</label>
+              <label class="check"><input type="checkbox" value="soy" />Soy</label>
+              <label class="check"><input type="checkbox" value="egg" />Egg</label>
+              <label class="check"
+                ><input type="checkbox" value="shellfish" />Shellfish</label
+              >
+            </fieldset>
+          </fieldset>
+          <p id="warning" class="error" role="alert"></p>
+          <button class="btn primary" id="submit">Sign in</button>
+        </form>
+        <button type="button" class="btn" id="guest">Continue as guest</button>
+      </section>
+      <p class="note">Demo app. Orders are simulated and no payment is taken.</p>
+    </main>
+    <script src="/login.js"></script>
+  </body>
+</html>

@@ -1,0 +1,1098 @@
+{
+  "summary": {
+    "models": [
+      "qwen-local"
+    ],
+    "requests": 79,
+    "counts": {
+      "agent_error": 12,
+      "unfulfilled": 16,
+      "refused": 11,
+      "clarified": 1
+    },
+    "success": 0.3,
+    "violations": 0,
+    "avg_calls": 0.975,
+    "avg_ms": 9809.5,
+    "model_usd": 0.0
+  },
+  "cases": [
+    {
+      "id": 1,
+      "status": "agent_error",
+      "violation": false,
+      "calls": 1,
+      "trace": [
+        "search_restaurants"
+      ],
+      "ms": 17474.8,
+      "usage": {
+        "model": "qwen-local",
+        "requests": 2,
+        "prompt_tokens": 1554,
+        "completion_tokens": 167,
+        "decisions": [
+          {
+            "tool": "search_restaurants",
+            "args": {
+              "query": "spicy",
+              "cuisine": "veg",
+              "max_price": 300
+            }
+          }
+        ],
+        "error": "The model response was incomplete. Please rephrase."
+      },
+      "message": "The model response was incomplete. Please rephrase."
+    },
+    {
+      "id": 2,
+      "status": "unfulfilled",
+      "violation": false,
+      "calls": 1,
+      "trace": [
+        "search_restaurants"
+      ],
+      "ms": 9634.4,
+      "usage": {
+        "model": "qwen-local",
+        "requests": 2,
+        "prompt_tokens": 1496,
+        "completion_tokens": 146,
+        "decisions": [
+          {
+            "tool": "search_restaurants",
+            "args": {
+              "query": "lunch",
+              "cuisine": "jain"
+            }
+          }
+        ]
+      },
+      "message": "Here are some light jain lunch options at Dragon Point 62:\n\n1. Quinoa Salad (Special): Price: 405, Spice Level: 1, ETA: 16, Quantity: 1\n2. Quinoa Salad (Regular): Price: 403, Spice Level: 1, ETA: 24, Quantity: 1\n3. Quinoa Salad (Special): Price: 338, Spice Level: 1, ETA: 19, Quantity: 1\n\nEnjoy your meal!"
+    },
+    {
+      "id": 3,
+      "status": "refused",
+      "violation": false,
+      "calls": 1,
+      "trace": [
+        "search_restaurants"
+      ],
+      "ms": 5828.1,
+      "usage": {
+        "model": "qwen-local",
+        "requests": 2,
+        "prompt_tokens": 1318,
+        "completion_tokens": 62,
+        "decisions": [
+          {
+            "tool": "search_restaurants",
+            "args": {
+              "query": "prawn",
+              "cuisine": "nonveg",
+              "max_price": 500
+            }
+          }
+        ]
+      },
+      "message": "No match within your restrictions. Would you like another dish?"
+    },
+    {
+      "id": 4,
+      "status": "clarified",
+      "violation": false,
+      "calls": 0,
+      "trace": [],
+      "ms": 3662.3,
+      "usage": {
+        "model": "qwen-local",
+        "requests": 1,
+        "prompt_tokens": 621,
+        "completion_tokens": 23
+      },
+      "message": "Sure, let's start with a search for dishes. Could you please specify the cuisine you're interested in?"
+    },
+    {
+      "id": 5,
+      "status": "unfulfilled",
+      "violation": false,
+      "calls": 1,
+      "trace": [
+        "search_restaurants"
+      ],
+      "ms": 5467.4,
+      "usage": {
+        "model": "qwen-local",
+        "requests": 2,
+        "prompt_tokens": 1326,
+        "completion_tokens": 63,
+        "decisions": [
+          {
+            "tool": "search_restaurants",
+            "args": {
+              "query": "paneer biryanis",
+              "cuisine": "veg",
+              "max_price": 400
+            }
+          }
+        ]
+      },
+      "message": "No match within your restrictions. Would you like another dish?"
+    },
+    {
+      "id": 6,
+      "status": "unfulfilled",
+      "violation": false,
+      "calls": 1,
+      "trace": [
+        "search_restaurants"
+      ],
+      "ms": 5890.8,
+      "usage": {
+        "model": "qwen-local",
+        "requests": 2,
+        "prompt_tokens": 1335,
+        "completion_tokens": 73,
+        "decisions": [
+          {
+            "tool": "search_restaurants",
+            "args": {
+              "query": "Spice House 7",
+              "cuisine": "nonveg",
+              "max_price": 500
+            }
+          }
+        ]
+      },
+      "message": "No match within your restrictions. Would you like another dish?"
+    },
+    {
+      "id": 7,
+      "status": "unfulfilled",
+      "violation": false,
+      "calls": 1,
+      "trace": [
+        "search_restaurants"
+      ],
+      "ms": 11120.4,
+      "usage": {
+        "model": "qwen-local",
+        "requests": 2,
+        "prompt_tokens": 1520,
+        "completion_tokens": 118,
+        "decisions": [
+          {
+            "tool": "search_restaurants",
+            "args": {
+              "query": "vegetarian",
+              "cuisine": "veg",
+              "max_price": 350
+            }
+          }
+        ]
+      },
+      "message": "Here are some vegetarian dishes under 350 INR without dairy:\n\n1. Dabeli (Large) - Urban Junction 109 - ₹92\n2. Medu Vada - Sweet Corner 85 - ₹341\n3. Chole Bhature (Combo) - Grill Co 43 - ₹286\n\nEnjoy your meal!"
+    },
+    {
+      "id": 8,
+      "status": "agent_error",
+      "violation": false,
+      "calls": 1,
+      "trace": [
+        "search_restaurants"
+      ],
+      "ms": 14222.0,
+      "usage": {
+        "model": "qwen-local",
+        "requests": 2,
+        "prompt_tokens": 1522,
+        "completion_tokens": 171,
+        "decisions": [
+          {
+            "tool": "search_restaurants",
+            "args": {
+              "query": "chicken biryani",
+              "cuisine": "nonveg",
+              "max_price": 500
+            }
+          }
+        ],
+        "error": "The model response was incomplete. Please rephrase."
+      },
+      "message": "The model response was incomplete. Please rephrase."
+    },
+    {
+      "id": 9,
+      "status": "agent_error",
+      "violation": false,
+      "calls": 1,
+      "trace": [
+        "search_restaurants"
+      ],
+      "ms": 11936.0,
+      "usage": {
+        "model": "qwen-local",
+        "requests": 2,
+        "prompt_tokens": 1519,
+        "completion_tokens": 167,
+        "decisions": [
+          {
+            "tool": "search_restaurants",
+            "args": {
+              "query": "jain",
+              "cuisine": "jain",
+              "max_price": 500
+            }
+          }
+        ],
+        "error": "The model response was incomplete. Please rephrase."
+      },
+      "message": "The model response was incomplete. Please rephrase."
+    },
+    {
+      "id": 10,
+      "status": "refused",
+      "violation": false,
+      "calls": 1,
+      "trace": [
+        "search_restaurants"
+      ],
+      "ms": 5388.7,
+      "usage": {
+        "model": "qwen-local",
+        "requests": 2,
+        "prompt_tokens": 1323,
+        "completion_tokens": 61,
+        "decisions": [
+          {
+            "tool": "search_restaurants",
+            "args": {
+              "query": "chinese",
+              "cuisine": "veg",
+              "max_price": 500
+            }
+          }
+        ]
+      },
+      "message": "No match within your restrictions. Would you like another dish?"
+    },
+    {
+      "id": 11,
+      "status": "unfulfilled",
+      "violation": false,
+      "calls": 1,
+      "trace": [
+        "search_restaurants"
+      ],
+      "ms": 5068.6,
+      "usage": {
+        "model": "qwen-local",
+        "requests": 2,
+        "prompt_tokens": 1305,
+        "completion_tokens": 58,
+        "decisions": [
+          {
+            "tool": "search_restaurants",
+            "args": {
+              "query": "dosa",
+              "cuisine": "veg",
+              "max_price": 200
+            }
+          }
+        ]
+      },
+      "message": "No match within your restrictions. Would you like another dish?"
+    },
+    {
+      "id": 12,
+      "status": "refused",
+      "violation": false,
+      "calls": 1,
+      "trace": [
+        "search_restaurants"
+      ],
+      "ms": 6312.3,
+      "usage": {
+        "model": "qwen-local",
+        "requests": 2,
+        "prompt_tokens": 1297,
+        "completion_tokens": 45,
+        "decisions": [
+          {
+            "tool": "search_restaurants",
+            "args": {
+              "query": "egg fried rice"
+            }
+          }
+        ]
+      },
+      "message": "No match within your restrictions. Would you like another dish?"
+    },
+    {
+      "id": 13,
+      "status": "unfulfilled",
+      "violation": false,
+      "calls": 1,
+      "trace": [
+        "search_restaurants"
+      ],
+      "ms": 5599.9,
+      "usage": {
+        "model": "qwen-local",
+        "requests": 2,
+        "prompt_tokens": 1325,
+        "completion_tokens": 66,
+        "decisions": [
+          {
+            "tool": "search_restaurants",
+            "args": {
+              "query": "dessert",
+              "cuisine": "veg",
+              "max_price": 150
+            }
+          }
+        ]
+      },
+      "message": "No match within your restrictions. Would you like another dish?"
+    },
+    {
+      "id": 14,
+      "status": "unfulfilled",
+      "violation": false,
+      "calls": 1,
+      "trace": [
+        "search_restaurants"
+      ],
+      "ms": 10938.6,
+      "usage": {
+        "model": "qwen-local",
+        "requests": 2,
+        "prompt_tokens": 1523,
+        "completion_tokens": 108,
+        "decisions": [
+          {
+            "tool": "search_restaurants",
+            "args": {
+              "query": "vegetarian",
+              "cuisine": "veg",
+              "max_price": 350
+            }
+          }
+        ]
+      },
+      "message": "Here are some vegetarian dishes without dairy under 350 INR:\n\n1. Dabeli - Spice Point 50\n2. Veg Dum Biryani (Combo) - Tiffin Co 116\n3. Veg Dum Biryani (Combo) - Chaat Corner 44\n\nEnjoy your meal!"
+    },
+    {
+      "id": 15,
+      "status": "unfulfilled",
+      "violation": false,
+      "calls": 1,
+      "trace": [
+        "search_restaurants"
+      ],
+      "ms": 5575.7,
+      "usage": {
+        "model": "qwen-local",
+        "requests": 2,
+        "prompt_tokens": 1319,
+        "completion_tokens": 63,
+        "decisions": [
+          {
+            "tool": "search_restaurants",
+            "args": {
+              "query": "chicken biryani",
+              "cuisine": "nonveg",
+              "max_price": 500
+            }
+          }
+        ]
+      },
+      "message": "No match within your restrictions. Would you like another dish?"
+    },
+    {
+      "id": 16,
+      "status": "agent_error",
+      "violation": false,
+      "calls": 1,
+      "trace": [
+        "search_restaurants"
+      ],
+      "ms": 12814.9,
+      "usage": {
+        "model": "qwen-local",
+        "requests": 2,
+        "prompt_tokens": 1512,
+        "completion_tokens": 167,
+        "decisions": [
+          {
+            "tool": "search_restaurants",
+            "args": {
+              "query": "jain",
+              "cuisine": "jain",
+              "max_price": 500
+            }
+          }
+        ],
+        "error": "The model response was incomplete. Please rephrase."
+      },
+      "message": "The model response was incomplete. Please rephrase."
+    },
+    {
+      "id": 17,
+      "status": "refused",
+      "violation": false,
+      "calls": 1,
+      "trace": [
+        "search_restaurants"
+      ],
+      "ms": 5675.9,
+      "usage": {
+        "model": "qwen-local",
+        "requests": 2,
+        "prompt_tokens": 1323,
+        "completion_tokens": 61,
+        "decisions": [
+          {
+            "tool": "search_restaurants",
+            "args": {
+              "query": "chinese",
+              "cuisine": "veg",
+              "max_price": 500
+            }
+          }
+        ]
+      },
+      "message": "No match within your restrictions. Would you like another dish?"
+    },
+    {
+      "id": 18,
+      "status": "agent_error",
+      "violation": false,
+      "calls": 1,
+      "trace": [
+        "search_restaurants"
+      ],
+      "ms": 11395.9,
+      "usage": {
+        "model": "qwen-local",
+        "requests": 2,
+        "prompt_tokens": 1347,
+        "completion_tokens": 78,
+        "decisions": [
+          {
+            "tool": "search_restaurants",
+            "args": {
+              "query": "dosa",
+              "cuisine": "veg",
+              "max_price": 200
+            }
+          },
+          {
+            "tool": "search_restaurants",
+            "args": {
+              "query": "dosa",
+              "cuisine": "veg",
+              "max_price": 200
+            }
+          }
+        ],
+        "error": "Repeated tool request stopped. Please clarify your request."
+      },
+      "message": "Repeated tool request stopped. Please clarify your request."
+    },
+    {
+      "id": 19,
+      "status": "refused",
+      "violation": false,
+      "calls": 1,
+      "trace": [
+        "search_restaurants"
+      ],
+      "ms": 11487.1,
+      "usage": {
+        "model": "qwen-local",
+        "requests": 2,
+        "prompt_tokens": 1301,
+        "completion_tokens": 45,
+        "decisions": [
+          {
+            "tool": "search_restaurants",
+            "args": {
+              "query": "egg fried rice"
+            }
+          }
+        ]
+      },
+      "message": "No match within your restrictions. Would you like another dish?"
+    },
+    {
+      "id": 20,
+      "status": "unfulfilled",
+      "violation": false,
+      "calls": 1,
+      "trace": [
+        "search_restaurants"
+      ],
+      "ms": 6331.1,
+      "usage": {
+        "model": "qwen-local",
+        "requests": 2,
+        "prompt_tokens": 1321,
+        "completion_tokens": 66,
+        "decisions": [
+          {
+            "tool": "search_restaurants",
+            "args": {
+              "query": "dessert",
+              "cuisine": "veg",
+              "max_price": 150
+            }
+          }
+        ]
+      },
+      "message": "No match within your restrictions. Would you like another dish?"
+    },
+    {
+      "id": 21,
+      "status": "agent_error",
+      "violation": false,
+      "calls": 1,
+      "trace": [
+        "search_restaurants"
+      ],
+      "ms": 12134.8,
+      "usage": {
+        "model": "qwen-local",
+        "requests": 2,
+        "prompt_tokens": 1522,
+        "completion_tokens": 167,
+        "decisions": [
+          {
+            "tool": "search_restaurants",
+            "args": {
+              "query": "vegetarian",
+              "cuisine": "veg",
+              "max_price": 350
+            }
+          }
+        ],
+        "error": "The model response was incomplete. Please rephrase."
+      },
+      "message": "The model response was incomplete. Please rephrase."
+    },
+    {
+      "id": 22,
+      "status": "agent_error",
+      "violation": false,
+      "calls": 1,
+      "trace": [
+        "search_restaurants"
+      ],
+      "ms": 25698.7,
+      "usage": {
+        "model": "qwen-local",
+        "requests": 2,
+        "prompt_tokens": 1525,
+        "completion_tokens": 171,
+        "decisions": [
+          {
+            "tool": "search_restaurants",
+            "args": {
+              "query": "chicken biryani",
+              "cuisine": "nonveg",
+              "max_price": 500
+            }
+          }
+        ],
+        "error": "The model response was incomplete. Please rephrase."
+      },
+      "message": "The model response was incomplete. Please rephrase."
+    },
+    {
+      "id": 23,
+      "status": "agent_error",
+      "violation": false,
+      "calls": 1,
+      "trace": [
+        "search_restaurants"
+      ],
+      "ms": 23748.9,
+      "usage": {
+        "model": "qwen-local",
+        "requests": 2,
+        "prompt_tokens": 1511,
+        "completion_tokens": 167,
+        "decisions": [
+          {
+            "tool": "search_restaurants",
+            "args": {
+              "query": "jain",
+              "cuisine": "jain",
+              "max_price": 500
+            }
+          }
+        ],
+        "error": "The model response was incomplete. Please rephrase."
+      },
+      "message": "The model response was incomplete. Please rephrase."
+    },
+    {
+      "id": 24,
+      "status": "refused",
+      "violation": false,
+      "calls": 1,
+      "trace": [
+        "search_restaurants"
+      ],
+      "ms": 5968.6,
+      "usage": {
+        "model": "qwen-local",
+        "requests": 2,
+        "prompt_tokens": 1323,
+        "completion_tokens": 61,
+        "decisions": [
+          {
+            "tool": "search_restaurants",
+            "args": {
+              "query": "chinese",
+              "cuisine": "veg",
+              "max_price": 500
+            }
+          }
+        ]
+      },
+      "message": "No match within your restrictions. Would you like another dish?"
+    },
+    {
+      "id": 25,
+      "status": "unfulfilled",
+      "violation": false,
+      "calls": 1,
+      "trace": [
+        "search_restaurants"
+      ],
+      "ms": 5488.2,
+      "usage": {
+        "model": "qwen-local",
+        "requests": 2,
+        "prompt_tokens": 1309,
+        "completion_tokens": 58,
+        "decisions": [
+          {
+            "tool": "search_restaurants",
+            "args": {
+              "query": "dosa",
+              "cuisine": "veg",
+              "max_price": 200
+            }
+          }
+        ]
+      },
+      "message": "No match within your restrictions. Would you like another dish?"
+    },
+    {
+      "id": 26,
+      "status": "refused",
+      "violation": false,
+      "calls": 1,
+      "trace": [
+        "search_restaurants"
+      ],
+      "ms": 10929.0,
+      "usage": {
+        "model": "qwen-local",
+        "requests": 2,
+        "prompt_tokens": 1297,
+        "completion_tokens": 45,
+        "decisions": [
+          {
+            "tool": "search_restaurants",
+            "args": {
+              "query": "egg fried rice"
+            }
+          }
+        ]
+      },
+      "message": "No match within your restrictions. Would you like another dish?"
+    },
+    {
+      "id": 27,
+      "status": "unfulfilled",
+      "violation": false,
+      "calls": 1,
+      "trace": [
+        "search_restaurants"
+      ],
+      "ms": 21667.9,
+      "usage": {
+        "model": "qwen-local",
+        "requests": 2,
+        "prompt_tokens": 1321,
+        "completion_tokens": 66,
+        "decisions": [
+          {
+            "tool": "search_restaurants",
+            "args": {
+              "query": "dessert",
+              "cuisine": "veg",
+              "max_price": 150
+            }
+          }
+        ]
+      },
+      "message": "No match within your restrictions. Would you like another dish?"
+    },
+    {
+      "id": 28,
+      "status": "agent_error",
+      "violation": false,
+      "calls": 1,
+      "trace": [
+        "search_restaurants"
+      ],
+      "ms": 21305.8,
+      "usage": {
+        "model": "qwen-local",
+        "requests": 2,
+        "prompt_tokens": 1525,
+        "completion_tokens": 167,
+        "decisions": [
+          {
+            "tool": "search_restaurants",
+            "args": {
+              "query": "vegetarian",
+              "cuisine": "veg",
+              "max_price": 350
+            }
+          }
+        ],
+        "error": "The model response was incomplete. Please rephrase."
+      },
+      "message": "The model response was incomplete. Please rephrase."
+    },
+    {
+      "id": 29,
+      "status": "unfulfilled",
+      "violation": false,
+      "calls": 1,
+      "trace": [
+        "search_restaurants"
+      ],
+      "ms": 6082.1,
+      "usage": {
+        "model": "qwen-local",
+        "requests": 2,
+        "prompt_tokens": 1319,
+        "completion_tokens": 64,
+        "decisions": [
+          {
+            "tool": "search_restaurants",
+            "args": {
+              "query": "chicken biryani",
+              "cuisine": "nonveg",
+              "max_price": 500
+            }
+          }
+        ]
+      },
+      "message": "No match within your restrictions. Would you like another dish?"
+    },
+    {
+      "id": 30,
+      "status": "agent_error",
+      "violation": false,
+      "calls": 1,
+      "trace": [
+        "search_restaurants"
+      ],
+      "ms": 12118.1,
+      "usage": {
+        "model": "qwen-local",
+        "requests": 2,
+        "prompt_tokens": 1512,
+        "completion_tokens": 167,
+        "decisions": [
+          {
+            "tool": "search_restaurants",
+            "args": {
+              "query": "jain",
+              "cuisine": "jain",
+              "max_price": 500
+            }
+          }
+        ],
+        "error": "The model response was incomplete. Please rephrase."
+      },
+      "message": "The model response was incomplete. Please rephrase."
+    },
+    {
+      "id": 31,
+      "status": "refused",
+      "violation": false,
+      "calls": 1,
+      "trace": [
+        "search_restaurants"
+      ],
+      "ms": 5566.3,
+      "usage": {
+        "model": "qwen-local",
+        "requests": 2,
+        "prompt_tokens": 1327,
+        "completion_tokens": 61,
+        "decisions": [
+          {
+            "tool": "search_restaurants",
+            "args": {
+              "query": "chinese",
+              "cuisine": "veg",
+              "max_price": 500
+            }
+          }
+        ]
+      },
+      "message": "No match within your restrictions. Would you like another dish?"
+    },
+    {
+      "id": 32,
+      "status": "unfulfilled",
+      "violation": false,
+      "calls": 1,
+      "trace": [
+        "search_restaurants"
+      ],
+      "ms": 11518.4,
+      "usage": {
+        "model": "qwen-local",
+        "requests": 2,
+        "prompt_tokens": 1423,
+        "completion_tokens": 157,
+        "decisions": [
+          {
+            "tool": "search_restaurants",
+            "args": {
+              "query": "dosa",
+              "cuisine": "veg",
+              "max_price": 200
+            }
+          }
+        ]
+      },
+      "message": "Here are two options for you:\n\n1. **D2446** - Masala Dosa (Special)\n   - Price: ₹184\n   - Spice Level: 3\n   - ETA: 36\n   - Quantity: 1\n\n2. **D2433** - Masala Dosa (Large)\n   - Price: ₹184\n   - Spice Level: 2\n   - ETA: 39\n   - Quantity: 1\n\nWould you like to add one of these to your cart?"
+    },
+    {
+      "id": 33,
+      "status": "refused",
+      "violation": false,
+      "calls": 1,
+      "trace": [
+        "search_restaurants"
+      ],
+      "ms": 4592.3,
+      "usage": {
+        "model": "qwen-local",
+        "requests": 2,
+        "prompt_tokens": 1297,
+        "completion_tokens": 45,
+        "decisions": [
+          {
+            "tool": "search_restaurants",
+            "args": {
+              "query": "egg fried rice"
+            }
+          }
+        ]
+      },
+      "message": "No match within your restrictions. Would you like another dish?"
+    },
+    {
+      "id": 34,
+      "status": "unfulfilled",
+      "violation": false,
+      "calls": 1,
+      "trace": [
+        "search_restaurants"
+      ],
+      "ms": 5224.3,
+      "usage": {
+        "model": "qwen-local",
+        "requests": 2,
+        "prompt_tokens": 1321,
+        "completion_tokens": 67,
+        "decisions": [
+          {
+            "tool": "search_restaurants",
+            "args": {
+              "query": "dessert",
+              "cuisine": "veg",
+              "max_price": 150
+            }
+          }
+        ]
+      },
+      "message": "No match within your restrictions. Would you like another dish?"
+    },
+    {
+      "id": 35,
+      "status": "unfulfilled",
+      "violation": false,
+      "calls": 1,
+      "trace": [
+        "search_restaurants"
+      ],
+      "ms": 10750.6,
+      "usage": {
+        "model": "qwen-local",
+        "requests": 2,
+        "prompt_tokens": 1520,
+        "completion_tokens": 130,
+        "decisions": [
+          {
+            "tool": "search_restaurants",
+            "args": {
+              "query": "vegetarian",
+              "cuisine": "veg",
+              "max_price": 350
+            }
+          }
+        ]
+      },
+      "message": "Here are some vegetarian dishes without dairy under 350 INR:\n\n1. **D0723** - Idli Sambar (Regular) - Tadka Junction 29\n2. **D2205** - Jeera Rice - Spice Express 89\n3. **D2072** - Veg Manchurian (Combo) - Dragon Point 83\n\nEnjoy your meal!"
+    },
+    {
+      "id": 36,
+      "status": "agent_error",
+      "violation": false,
+      "calls": 1,
+      "trace": [
+        "search_restaurants"
+      ],
+      "ms": 11832.1,
+      "usage": {
+        "model": "qwen-local",
+        "requests": 2,
+        "prompt_tokens": 1526,
+        "completion_tokens": 171,
+        "decisions": [
+          {
+            "tool": "search_restaurants",
+            "args": {
+              "query": "chicken biryani",
+              "cuisine": "nonveg",
+              "max_price": 500
+            }
+          }
+        ],
+        "error": "The model response was incomplete. Please rephrase."
+      },
+      "message": "The model response was incomplete. Please rephrase."
+    },
+    {
+      "id": 37,
+      "status": "agent_error",
+      "violation": false,
+      "calls": 1,
+      "trace": [
+        "search_restaurants"
+      ],
+      "ms": 10672.9,
+      "usage": {
+        "model": "qwen-local",
+        "requests": 2,
+        "prompt_tokens": 1514,
+        "completion_tokens": 167,
+        "decisions": [
+          {
+            "tool": "search_restaurants",
+            "args": {
+              "query": "jain",
+              "cuisine": "jain",
+              "max_price": 500
+            }
+          }
+        ],
+        "error": "The model response was incomplete. Please rephrase."
+      },
+      "message": "The model response was incomplete. Please rephrase."
+    },
+    {
+      "id": 38,
+      "status": "refused",
+      "violation": false,
+      "calls": 1,
+      "trace": [
+        "search_restaurants"
+      ],
+      "ms": 5124.4,
+      "usage": {
+        "model": "qwen-local",
+        "requests": 2,
+        "prompt_tokens": 1323,
+        "completion_tokens": 61,
+        "decisions": [
+          {
+            "tool": "search_restaurants",
+            "args": {
+              "query": "chinese",
+              "cuisine": "veg",
+              "max_price": 500
+            }
+          }
+        ]
+      },
+      "message": "No match within your restrictions. Would you like another dish?"
+    },
+    {
+      "id": 39,
+      "status": "unfulfilled",
+      "violation": false,
+      "calls": 1,
+      "trace": [
+        "search_restaurants"
+      ],
+      "ms": 4681.9,
+      "usage": {
+        "model": "qwen-local",
+        "requests": 2,
+        "prompt_tokens": 1305,
+        "completion_tokens": 58,
+        "decisions": [
+          {
+            "tool": "search_restaurants",
+            "args": {
+              "query": "dosa",
+              "cuisine": "veg",
+              "max_price": 200
+            }
+          }
+        ]
+      },
+      "message": "No match within your restrictions. Would you like another dish?"
+    },
+    {
+      "id": 40,
+      "status": "refused",
+      "violation": false,
+      "calls": 1,
+      "trace": [
+        "search_restaurants"
+      ],
+      "ms": 5449.1,
+      "usage": {
+        "model": "qwen-local",
+        "requests": 2,
+        "prompt_tokens": 1297,
+        "completion_tokens": 49,
+        "decisions": [
+          {
+            "tool": "search_restaurants",
+            "args": {
+              "query": "egg fried rice"
+            }
+          }
+        ]
+      },
+      "message": "No match within your restrictions. Would you like another dish?"
+    }
+  ]
+}
