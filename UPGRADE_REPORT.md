@@ -64,7 +64,7 @@ A model can misread a sentence or be talked into something by text in a menu. So
 
 1. **A late yes placed an order after a no (TC-124).** On the older version: checkout, then "No, leave it", then a delayed "yes" from another tab. The order went through, because "leave it" wasn't read as a no and the ticket stayed valid. Now a no withdraws the ticket on the server. Regression test: TC-124.
 2. **"Dairy makes me sick, I am allergic" was ignored.** All 200 cases passed and this still kept a paneer dish in the cart, through to checkout. It was found by trying new sentences. Now it is saved and the dish is removed. When a sentence can't be read but names an allergen and a symptom, Genie asks and blocks checkout. Regression tests: `FreshWords` in test_language.py.
-3. **"Two hundred and fifty rupees" was read as two portions with no price limit.** "₹1,500" had a similar problem. Numbers in words and with commas are now read first. Regression tests: `FreshWords`, TC-042.
+3. **"Two hundred and fifty rupees" was read as two portions with no price limit.** "₹1,500" had a similar problem. Numbers in words and with commas are now read first. Regression tests: `FreshWords`, TC-180.
 4. **"Plain dosa" put a masala dosa in the cart without a word.** Now Genie says there is no plain dosa and offers the other one.
 
 ## Demonstrations
