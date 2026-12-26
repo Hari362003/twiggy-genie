@@ -9,7 +9,45 @@ A simulated food ordering assistant for the AI Engineer placement brief. The bro
 **Live demo:** https://twiggy-genie-production-294beb98.up.railway.app  
 **MCP endpoint:** https://twiggy-genie-production-294beb98.up.railway.app/mcp (streamable HTTP, bearer token required)
 
-Get a guest token for the MCP endpoint by POSTing a profile such as `{"city": "Bengaluru", "diet": "veg"}` to /api/eval/token. The demo runs on a free plan, so the first visit after a quiet spell can be slow.
+The demo runs on a free plan, so the first visit after a quiet spell can be slow.
+
+**Submission guide:** [Run it](#run-on-windows) · [Settings and .env.example](#settings) · [Test access](#test-access) · [Feature status](#feature-status) · [Evaluation](#testing-and-evaluation) · [Architecture](ARCHITECTURE.md)
+
+## Test access
+
+Press **Continue as guest** on the [live demo](https://twiggy-genie-production-294beb98.up.railway.app/login), or create an account. Neither needs an invitation.
+
+**Token for automated tests.** This creates a fresh user each time:
+
+```bash
+curl -X POST https://twiggy-genie-production-294beb98.up.railway.app/api/eval/token \
+  -H "Content-Type: application/json" \
+  -d '{"diet": "veg", "allergens": ["peanut"], "city": "Bengaluru", "budget": 500}'
+```
+
+It returns `{"token": "..."}`. Send it to `/mcp` as `Authorization: Bearer TOKEN`. It lasts 24 hours.
+
+## Feature status
+
+Every feature runs on simulated orders and payments.
+
+| Brief | Feature | Status | What was not tested, or is missing |
+| --- | --- | --- | --- |
+| M1 | Sign up, log in, profile, per-user carts and orders | Built | No email verification or password reset |
+| M2 | Search, menus, carts, ETA, order lifecycle, closed restaurants | Built | |
+| M3 | MCP server with the eight required tools | Built | Tested with MCP Inspector and the official Python client. Claude Desktop and Cursor were not tried |
+| M4 | Genie agent: several turns, one clarifying question, preview and yes | Built | An unusual sentence can still be misread. On 40 new requests the rules handled 26 |
+| M5 | Guardrails in code | Built | The organizer's hidden tests are unknown |
+| M6 | Evaluation script, all 40 requests | Built | Rules 35/40 and real Gemini 35/40, no violations. The other five have no matching dish |
+| G1 | Streaming replies with visible tool calls | Built | |
+| G2 | Memory from past orders | Built | Simple counting, not a trained model |
+| G3 | Live order tracking over SSE | Built | |
+| Bonus | Group orders by shared link | Built | Friends can't add their own kitchen notes |
+| Bonus | Hinglish | Built | Also Tamil in English letters and basic Hindi and Tamil script, not checked by native speakers |
+| Bonus | Voice in and out | Built, partly tested | Tested with faked speech, not with a real microphone |
+| Bonus | Suggestions by time and weather | Built, partly tested | Tests use a stand-in for the weather service |
+| Extra | Five carts, saved places, notes, changing a placed order | Built | Real GPS was not tried |
+| | Real payments, kitchens and riders | Not built | The brief asks for a simulator |
 
 ## Run on Windows
 
@@ -23,6 +61,17 @@ python run.py baseline
 ```
 
 Open [Genie](http://127.0.0.1:8000) or the [HTTP API explorer](http://127.0.0.1:8000/docs). Use the project directory as the working directory. On macOS or Linux the same commands work with conda. Alternatively create and activate a Python 3.12 venv.
+
+### Settings
+
+Nothing has to be set for the default mode. To keep settings in a file, copy [.env.example](.env.example), which explains each one, and start the server with it:
+
+```powershell
+copy .env.example .env
+python -m uvicorn app:app --env-file .env
+```
+
+On macOS or Linux use `cp`. Git and Docker builds ignore `.env`. `run.py` does not read it.
 
 ### Turn on the LLM
 

@@ -17,6 +17,95 @@ flowchart TD
     Service --> Store[(SQLite)]
 ```
 
+## Data model
+
+Restaurants and dishes stay in the supplied JSON files, read-only and with their original ids. Everything a user creates is in SQLite.
+
+```mermaid
+erDiagram
+    users ||--o{ sessions : "signs in with"
+    users ||--o{ carts : "fills, 1 to 5"
+    users ||--o{ orders : places
+    users ||--o{ people : "orders for"
+    users ||--o{ places : saves
+    users ||--o| memory : has
+    users ||--o{ tickets : "gets previews as"
+    users ||--o{ groups : hosts
+    carts ||--o| cart_notes : has
+    carts ||--o| groups : "shared as"
+    groups ||--o{ friends : "joined by"
+    orders ||--o{ amendments : "changed through"
+    orders ||--o{ order_history : records
+    users {
+        int id PK
+        text email UK "empty for guests"
+        text password "scrypt with its own salt"
+        json profile "city, address, diet, allergens, budget"
+        int active "current cart"
+        text ticket "open confirmation id"
+        real expires
+    }
+    sessions {
+        text hash PK "SHA-256 of the token"
+        int uid FK
+        real expires "one day"
+    }
+    carts {
+        int uid PK, FK
+        int number PK
+        json lines "dish id and quantity"
+        json people
+        json limits "stated price and exclusions"
+    }
+    orders {
+        text id PK
+        int uid FK
+        real placed
+        json payload "snapshot of dishes, prices, address"
+        int cancelled
+        real edit_until
+        int revision
+    }
+    tickets {
+        text hash PK
+        int uid FK
+        text basis "exact cart, prices, address, people"
+        int total
+        real expires
+        text state
+    }
+    groups {
+        text code PK
+        int uid FK
+        int number "cart"
+        text state
+        real expires
+    }
+    friends {
+        int id PK
+        text code FK
+        text diet
+        json allergens
+        json lines
+    }
+```
+
+`people`, `places`, `memory`, `cart_notes`, `amendments` and `order_history` are left without columns to keep the picture readable. `store.py` has the full schema.
+
+## Trade-offs
+
+| Choice | Why | What it costs |
+| --- | --- | --- |
+| One application, not separate services | Simple to run, test and deploy | The parts can't be scaled separately |
+| SQLite, not PostgreSQL | One write transaction covers checking and placing an order, with no server to run | One instance and one writer at a time |
+| Rules for approvals, cancelling and clear edits, the model for open requests | Safety doesn't depend on a prompt, and common edits are fast and free | The rules are long, and unusual sentences can be misread |
+| The agent calls its own tools over real MCP | The website and outside clients get the same checks | An extra HTTP call for each tool |
+| JSON columns for lines, people and limits | A cart is always read and saved whole | They can't be searched with plain SQL |
+| Status worked out from the time, not a background job | Correct after a restart or sleep | A real kitchen would need real events |
+| Scan 3,000 dishes for each search | No index to keep in step | Needs an index for a larger catalogue |
+| Straight-line distance at 30 km/h | No map service or key | Real roads and traffic are ignored |
+| Over the profile budget, ask again instead of refusing | A default budget is a preference. A limit stated in chat is still hard | One more question for the user |
+
 ### Low-level responsibilities
 
 | Module | Responsibility and contract |
