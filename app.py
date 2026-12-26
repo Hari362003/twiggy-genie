@@ -12,11 +12,13 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 import agent
+import amendments
 import cards
 import commerce
 import context
 import groups
 import places
+import remarks
 import report
 import store
 from account import GUEST, Account, Person, Place, locate
@@ -110,7 +112,7 @@ def eval_config():
     settings = agent.planner.config()
     host = urlsplit(settings[0]).hostname if settings else "rules"
     return {
-        "agent": "v8.2",  # Change this when agent behaviour changes.
+        "agent": "v8.3",  # Change this when agent behaviour changes.
         "provider": os.getenv("LLM_PROVIDER") or host,
         "model": settings[1] if settings else "",
         "compact": os.getenv("LLM_COMPACT") == "1",
@@ -172,7 +174,8 @@ def update(me: Me, data: Profile):
 
 @app.get("/api/orders")
 def orders(me: Me):
-    return {"orders": me.orders()}
+    """now is the server's clock, which every countdown is measured against."""
+    return {"orders": me.orders(), "now": time.time()}
 
 
 @app.get("/api/usual")
@@ -182,7 +185,7 @@ def usual(me: Me):
 
 @app.get("/api/carts")
 def carts(me: Me):
-    return {"carts": me.carts()}
+    return {"carts": me.carts(), "delivery_note": me.prefs().get("note", "")}
 
 
 @app.post("/api/carts")
@@ -216,6 +219,79 @@ def pick(me: Me, data: Pick):
         raise PolicyError("Unknown dish.")
     number = me.cart_for(dish["restaurant_id"])
     return commerce.add_to_cart(me.uid, data.dish_id, data.quantity, cart=number)
+
+
+class ItemNote(BaseModel):
+    """Only the length is checked in remarks.py, so that the refusal is readable."""
+
+    line: str = Field(max_length=40)
+    text: str = Field(max_length=4000)
+    quantity: int | None = Field(None, ge=1, le=99)  # Some of the portions on that line.
+
+
+class Note(BaseModel):
+    text: str = Field(max_length=4000)
+
+
+class Portions(BaseModel):
+    line: str = Field(max_length=40)
+    quantity: int = Field(ge=0, le=99)
+
+
+@app.put("/api/carts/{number}/note")
+def item_note(me: Me, number: int, data: ItemNote):
+    result, line = remarks.note_item(me.uid, data.line, data.text, data.quantity, number)
+    return {"carts": me.carts(), "line": line, "delivery_note": result.delivery_note}
+
+
+@app.put("/api/carts/{number}/kitchen")
+def kitchen_note(me: Me, number: int, data: Note):
+    remarks.note_kitchen(me.uid, data.text, number)
+    return {"carts": me.carts()}
+
+
+@app.put("/api/carts/{number}/line")
+def line_quantity(me: Me, number: int, data: Portions):
+    remarks.set_line(me.uid, data.line, data.quantity, number)
+    return {"carts": me.carts()}
+
+
+@app.put("/api/delivery-note")
+def delivery_note(me: Me, data: Note):
+    return {"delivery_note": remarks.note_delivery(me.uid, data.text)}
+
+
+@app.delete("/api/review")
+def back_to_cart(me: Me):
+    """Leave the checkout. A delayed yes for it no longer counts."""
+    me.withdraw()
+    return {"ok": True}
+
+
+class Amend(amendments.Draft):
+    revision: int = Field(ge=1)
+
+
+class Approval(BaseModel):
+    confirmation_id: str = Field(max_length=80)
+
+
+@app.post("/api/orders/{order_id}/changes")
+def review_changes(me: Me, order_id: str, data: Amend):
+    """What a change to a placed order would do. Nothing is saved yet."""
+    draft = amendments.Draft(**data.model_dump(exclude={"revision"}))
+    return amendments.review(me.uid, order_id, data.revision, draft)
+
+
+@app.post("/api/orders/{order_id}/changes/confirm")
+def confirm_changes(me: Me, order_id: str, data: Approval):
+    return amendments.confirm(me.uid, order_id, data.confirmation_id)
+
+
+@app.delete("/api/orders/{order_id}/changes")
+def discard_changes(me: Me, order_id: str):
+    amendments.discard(me.uid, order_id)
+    return {"ok": True}
 
 
 class Share(BaseModel):
@@ -384,7 +460,7 @@ async def events(request: Request):
                 }
             )
             if last != current:
-                yield f"data: {current}\n\n"
+                yield f"data: {json.dumps({**json.loads(current), 'now': time.time()})}\n\n"
                 last = current
             if result.order and not live:
                 return

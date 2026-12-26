@@ -12,6 +12,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
+import amendments
 import commerce
 import groups
 import places
@@ -146,7 +147,9 @@ class Account:
         return self.save_profile(p.model_copy(update={**known, "unsure": left}))
 
     def withdraw(self):
+        """Nothing that is waiting for a yes may be approved any more."""
         commerce.withdraw(self.uid)
+        amendments.discard(self.uid)
 
     def save_person(self, name, diet=None, allergens=(), replace=False):
         """Remember someone. Facts from chat add up; the memory panel replaces them."""
@@ -218,12 +221,17 @@ class Account:
             for row in commerce.summaries(db, self.uid):
                 cart = found.get(row.number) or Cart(row.number)
                 p = store.eater(db, self.uid, cart)
-                items = [commerce.item(dishes[k], p, n) for k, n in cart.lines.items()]
+                items = [
+                    commerce.item(dishes[k], p, n, line=line, note=note)
+                    for k, n, friend, line, note in cart.portions()
+                    if not friend
+                ]
                 rows.append(
                     {
                         **row.model_dump(),
                         "items": [i.model_dump() for i in items],
                         "limits": cart.limits,
+                        "kitchen_note": cart.kitchen,
                         "group": groups.shown(cart, p) if cart.group else None,
                     }
                 )

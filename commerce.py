@@ -20,10 +20,12 @@ from domain import (
     check,
     dishes,
     item,
+    later,
     menu,
     restaurants,
     search,
 )
+from lifecycle import STEP_SECONDS, STEPS, deadline, status  # noqa: F401  Part of this module's API.
 from store import (
     MAX_CARTS,
     Cart,
@@ -36,27 +38,17 @@ from store import (
     user,
 )
 
-STEPS = ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"]
-STEP_SECONDS = max(1, int(os.getenv("STEP_SECONDS", "30")))
 HIGH_VALUE = 2000
 TICKET_SECONDS = 300
 STRICT_BUDGET = os.getenv("STRICT_BUDGET", "0") == "1"
 
 
-def status(row):
-    return (
-        "CANCELLED"
-        if row["cancelled"]
-        else STEPS[min(4, max(0, int((time.time() - row["placed"]) / STEP_SECONDS)))]
-    )
-
-
 def snapshot(p, cart):
     lines = []
-    for key, count, friend in cart.servings():
+    for key, count, friend, line, note in cart.portions():
         eats = friend.eats(p) if friend else p
         check(eats, dishes[key])
-        lines.append(item(dishes[key], eats, count, friend and friend.name))
+        lines.append(item(dishes[key], eats, count, friend and friend.name, line, note))
     total = sum(i.quantity * i.price for i in lines)
     reasons = []
     if total > p.budget:
@@ -71,9 +63,16 @@ def snapshot(p, cart):
         needs_extra_confirmation=bool(reasons),
         extra_confirmation_reasons=reasons,
         address=p.address,
+        kitchen_note=cart.kitchen,
         cart=cart.number,
         people=cart.people,
     )
+
+
+def with_delivery(db, uid, result):
+    """The rider's note is kept with the user until one order takes it along."""
+    result.delivery_note = recall(db, uid)[0].get("note", "")
+    return result
 
 
 def save(db, uid, cart):
@@ -88,12 +87,21 @@ def write(db, uid, cart):
         "lines=excluded.lines,people=excluded.people,limits=excluded.limits",
         (uid, cart.number, *map(json.dumps, (cart.lines, cart.people, cart.limits))),
     )
+    notes = {k: m for k in cart.lines if (m := cart.marks(k))}
+    if notes or cart.kitchen and cart.busy:
+        db.execute(
+            "INSERT OR REPLACE INTO cart_notes VALUES(?,?,?,?)",
+            (uid, cart.number, json.dumps(notes), cart.kitchen),
+        )
+    else:
+        db.execute("DELETE FROM cart_notes WHERE uid=? AND number=?", (uid, cart.number))
 
 
 def basis(result):
     """What an approval covers. If any of it changes, the approval no longer counts."""
-    lines = [[i.id, i.quantity, i.price, i.who or ""] for i in result.items]
-    return json.dumps([sorted(lines), result.address, result.cart])
+    lines = [[i.id, i.quantity, i.price, i.who or "", i.note] for i in result.items]
+    notes = [result.kitchen_note, result.delivery_note]
+    return json.dumps([sorted(lines), result.address, result.cart, notes])
 
 
 def keep_ticket(db, uid, ticket, result):
@@ -179,8 +187,8 @@ def summaries(db, uid):
         )  # fmt: skip
         if r:
             row.restaurant_id, row.restaurant, row.city = r["id"], r["name"], r["city"]
-            row.eta = max(
-                (item(dishes[k], p).eta for k, _, _ in cart.servings()), default=0
+            row.arrives_in = max(
+                (item(dishes[k], p).arrives_in for k, _, _ in cart.servings()), default=0
             )
             try:
                 snapshot(p, cart)
@@ -275,6 +283,10 @@ def add_to_cart(
                     f"Cart {basket.number} is from {place['name']}. Clear the cart before "
                     "changing restaurants, or add this to another cart number."
                 )
+            marks = basket.marks(dish_id)
+            if action == "set" and len(marks) == 1 and marks[0]["quantity"] == lines.get(dish_id):
+                # "Make it two" of a dish with one note means two of the same.
+                basket.notes[dish_id] = [{**marks[0], "quantity": quantity}]
             lines[dish_id] = quantity + (
                 lines.get(dish_id, 0) if action == "add" else 0
             )
@@ -297,7 +309,7 @@ def add_to_cart(
         save(db, uid, basket)
         activate(db, uid, basket.number)
         result.carts = summaries(db, uid)
-        return result
+        return with_delivery(db, uid, result)
 
 
 @validate_call
@@ -305,7 +317,7 @@ def view_cart(uid: int, cart: CartNumber = 0) -> Result:
     with transaction() as db:
         known_cart(db, uid, cart)
         _, p, basket = user(db, uid, cart)
-        result = snapshot(p, basket)
+        result = with_delivery(db, uid, snapshot(p, basket))
         result.carts = summaries(db, uid)
         return result
 
@@ -317,12 +329,12 @@ def preview_order(uid: int, cart: CartNumber = 0) -> Result:
         _, p, basket = user(db, uid, cart)
         if not basket.count:
             raise PolicyError("Your cart is empty.")
-        result = snapshot(p, basket)
+        result = with_delivery(db, uid, snapshot(p, basket))
         if issue := broken(basket.limits, result.items, result.total):
             raise PolicyError(issue)
         result.confirmation_id = secrets.token_urlsafe(24)
         result.expires_at = time.time() + TICKET_SECONDS
-        result.delivery_note = recall(db, uid)[0].get("note", "")
+        result.warnings = later(basket.limits, result.items)
         keep_ticket(db, uid, result.confirmation_id, result)
         db.execute(
             "UPDATE users SET ticket=?,ticket_cart=?,active=?,expires=?,extra=0 WHERE id=?",
@@ -353,7 +365,7 @@ def place_order(
         _, p, basket = user(db, uid, u["ticket_cart"])
         if not basket.count:
             raise PolicyError("Your cart is empty. Nothing was ordered.")
-        result = snapshot(p, basket)
+        result = with_delivery(db, uid, snapshot(p, basket))
         if issue := broken(basket.limits, result.items, result.total):
             raise PolicyError(issue)
         shown = db.execute(
@@ -383,6 +395,7 @@ def place_order(
             )
             return result
         prefs = recall(db, uid)[0]
+        placed = time.time()
         order = Order(
             order_id=secrets.token_hex(8),
             status="PLACED",
@@ -393,13 +406,19 @@ def place_order(
             cart=basket.number,
             people=basket.people,
             payment_method=payment_method,
+            kitchen_note=result.kitchen_note,
             delivery_note=prefs.pop("note", ""),
-            placed_at=time.time(),
+            placed_at=placed,
+            arrives_in=max(i.arrives_in for i in result.items),
+            edit_until=deadline(placed),
         )
+        # What a later change is checked against: the stated limits and the delivery point.
+        terms = {"limits": basket.limits, "point": p.model_dump(include={"city", "address", "lat", "lng"})}
         db.execute(
-            "INSERT INTO orders(id,uid,placed,payload) VALUES(?,?,?,?)",
-            (order.order_id, uid, order.placed_at, order.model_dump_json()),
+            "INSERT INTO orders(id,uid,placed,payload,edit_until,terms) VALUES(?,?,?,?,?,?)",
+            (order.order_id, uid, placed, order.model_dump_json(), order.edit_until, json.dumps(terms)),
         )
+        record(db, order, 0)
         spend(db, confirmation_id, "used", order.order_id)
         retain(db, uid, prefs=prefs)  # A delivery note belongs to one order.
         save(db, uid, Cart(basket.number))
@@ -410,10 +429,20 @@ def place_order(
         return Result(order=order, carts=waiting)
 
 
+def record(db, order, difference):
+    """Keep every confirmed version of an order. These rows are never changed."""
+    db.execute(
+        "INSERT INTO order_history VALUES(?,?,?,?,?)",
+        (order.order_id, order.revision, time.time(), order.model_dump_json(), difference),
+    )
+
+
 def revive(row):
     """A stored order with its current status."""
     order = Order.model_validate_json(row["payload"])
     order.status, order.placed_at = status(row), row["placed"]
+    order.edit_until, order.revision = row["edit_until"], row["revision"]
+    order.arrives_in = order.arrives_in or order.eta  # Older orders had no change window.
     return order
 
 

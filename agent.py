@@ -11,6 +11,7 @@ from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 from pydantic import BaseModel, Field
 
+import amend_chat
 import answers
 import context
 import groups
@@ -19,6 +20,7 @@ import mealplan
 import nlu
 import places
 import planner
+import remarks_chat
 import rules
 import store
 from account import Account, Place
@@ -68,6 +70,8 @@ async def handle(turn, call, usage, session, account, state):
     had_ticket, talk = turn.confirmation_id, None
     try:
         reply = await opening(turn, call, account, memory, setting, ask)
+        if reply and setting.talk:
+            await remarks_chat.attach(setting.talk, reply, setting.notes)
         reply = reply or await setting.settle()
         if not reply:
             p = account.eater()
@@ -83,7 +87,8 @@ async def handle(turn, call, usage, session, account, state):
             reply = reply or await respond(talk, nlu.intent(turn.text), usage, session)
             if talk.left_out and (reply.cards or reply.result or "No match" in reply.text):  # fmt: skip
                 remind(reply, talk)
-            if had_ticket and talk.wrote and reply.kind == "cart":
+            await remarks_chat.attach(talk, reply, setting.notes)
+            if had_ticket and talk.wrote and reply.kind in ("cart", "note"):
                 # "Yes, but make it three" changed what was approved, so show it and ask again.
                 fresh = await talk.show()
                 if fresh.result:
@@ -158,7 +163,7 @@ async def opening(turn, call, account, memory, setting, ask):
             return rules.Reply(text=f"Okay, I won't treat {what} as an allergy. Your cart is unchanged.")
         elif said == "preview" or nlu.paying(turn.text) or re.search(r"\bcheck ?out\b|\bplace\b", nlu.clean(turn.text)):
             return answers.doubt(talk, what)
-    if ask and not turn.confirmation_id:
+    if ask and ask["do"] in ASKED and not turn.confirmation_id:
         words = nlu.clean(turn.text).rstrip(".! ")
         accepts = CALL_OFF if ask["do"] == "cancel" else ACCEPT
         if said == "yes" or accepts.match(words):
@@ -166,19 +171,34 @@ async def opening(turn, call, account, memory, setting, ask):
         if said == "no" or re.match(r"(?:no\b.*|keep (?:it|my order)|not now)$", nlu.clean(turn.text).rstrip(".!")):  # fmt: skip
             kept = "Okay, your order is still active." if ask["do"] == "cancel" else "Okay, I've left everything as it was."
             return rules.Reply(text=kept)
-    talk = rules.Conversation(turn, account.eater(), call, account)
+    talk = setting.talk = rules.Conversation(turn, account.eater(), call, account)
     talk.state = memory
     if len(turn.offers) == 1 and ACCEPT.match(nlu.clean(turn.text).rstrip(".! ")):
         return await talk.take(turn.offers[0])
     if len(turn.offers) > 1 and ACCEPT.match(nlu.clean(turn.text).rstrip(".! ")) and not turn.offers[-1].replace_id:
         return rules.Reply(text="Which one? Say first, second or the dish name.", offers=turn.offers)
+    if ask and (reply := await picked(ask, talk)):
+        return reply
     return (
-        await answers.early(talk)
-        or await answers.note(talk)
+        answers.guard(talk)
+        or await amend_chat.handle(talk, setting.notes)
+        or await remarks_chat.handle(talk, setting.notes)
+        or await answers.early(talk)
         or await answers.inquire(talk)
     )
 
 
+async def picked(ask, talk):
+    """An answer to "which dish?" or "which order?". Anything else drops the question."""
+    if ask["do"] == "note":
+        return await remarks_chat.answered(ask, talk)
+    if ask["do"] == "which order":
+        return await amend_chat.chosen(ask, talk)
+    if ask["do"] == "order note":
+        return await amend_chat.noted(ask, talk)
+
+
+ASKED = ("cancel", "another", "repeat", "plan")  # Questions that a yes or no answers.
 # Agreeing to one suggestion on screen. It can fill a cart. It can never place an order.
 ACCEPT = re.compile(
     r"^(?:(?:yes|ok|okay|sure|fine|yeah)[ ,]+)*that one(?: please)?$|^(?:(?:haan?|ok|yes)[ ,]+)*(?:daa?l do|add kar ?do|le lo|chalega)$|^(?:(?:yes|yeah|yep|ok|okay|sure|haan|please|fine|alright|cool|great)[ ,]+)*(?:add|take|get|i'll take|i want|let's have|go with) (?:it|that|this|the)(?: one| dish| special)?(?: please| to (?:my|the) cart| as well| too| also| from [a-z' ]+ ?\d*)*[.! ]*$"
@@ -232,7 +252,7 @@ async def agreed(ask, talk):
     groups.seat_all(account.uid, ask["place"], mine, seats, ask["limits"])
     r = await talk.call("view_cart")
     text = f"Added the plan to Cart {r.cart}.\n{rules.summary(r)}"
-    return rules.Reply(text=text, result=r, suggest=[f"Checkout cart {r.cart}"])
+    return rules.Reply(text=text, result=r, suggest=[rules.checkout(r)])
 
 
 def remind(reply, talk):

@@ -31,6 +31,7 @@ class Setting:
         self.notes = []  # Things saved or changed on the way, told to the user first.
         self.fixed = False
         self.command = None
+        self.talk = None  # The conversation, once a message is read as one about food.
 
     async def settle(self):
         """Prepare turn.text for the food controller, or answer the whole message."""
@@ -442,7 +443,7 @@ class Setting:
         lead = "I place one cart at a time. Which one first?\n" if re.search(r"\b(?:place|order|checkout|check out|pay|buy|confirm)\b", t) else ""  # fmt: skip
         return rules.Reply(
             text=lead + text,
-            suggest=[f"Checkout cart {c['number']}" for c in rows if not c["problem"]],
+            suggest=[f"Review cart {c['number']}" for c in rows if not c["problem"]],
         )
 
     async def order_of(self, n, said):

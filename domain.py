@@ -7,6 +7,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from lifecycle import HOLD_MINUTES
+
 DATA = Path(__file__).parent / "data"
 
 
@@ -90,7 +92,7 @@ class Profile(BaseModel):
     lat: float | None = Field(None, ge=-90, le=90)
     lng: float | None = Field(None, ge=-180, le=180)
     # What a new guest has not said yet. The stored value is only a safe default until then.
-    unsure: list[Literal["diet", "city"]] = []
+    unsure: list[Literal["diet", "city", "budget"]] = []
 
     @field_validator("diet", mode="before")
     @classmethod
@@ -171,11 +173,17 @@ class Item(BaseModel):
     jain_friendly: bool
     spice_level: int
     allergens: list[str]
-    eta: int
-    rating: float
-    restaurant_rating: float
+    allergens_known: bool = True  # False when the menu says nothing about allergens.
+    eta: int  # Preparation plus travel.
+    arrives_in: int = 0  # What a customer is told: eta plus the time the order can be changed.
+    rating: float | None = None
+    rating_count: int | None = None  # Only when the catalogue has a verified count.
+    restaurant_rating: float | None = None
+    restaurant_rating_count: int | None = None
     quantity: int = 1
     who: str | None = None  # The friend who added it to a group order.
+    line: str = ""  # Portions with their own kitchen note are separate lines of one dish.
+    note: str = ""
 
 
 class Restaurant(BaseModel):
@@ -192,6 +200,15 @@ class Restaurant(BaseModel):
     deliverable: bool
 
 
+class Change(BaseModel):
+    """One confirmed change to a placed order. The money is simulated."""
+
+    revision: int
+    at: float
+    total: int
+    difference: int
+
+
 class Order(BaseModel):
     order_id: str
     status: str
@@ -203,8 +220,13 @@ class Order(BaseModel):
     people: list[str] = []
     payment_method: Payment = "cod"
     payment_status: str = "SIMULATED"
+    kitchen_note: str = ""
     delivery_note: str = ""
     placed_at: float = 0
+    arrives_in: int = 0  # Minutes from placement, with the change window included.
+    revision: int = 1
+    edit_until: float | None = None
+    changes: list[Change] = []
 
 
 class CartSummary(BaseModel):
@@ -216,7 +238,7 @@ class CartSummary(BaseModel):
     people: list[str] = []
     quantity: int = 0
     total: int = 0
-    eta: int = 0
+    arrives_in: int = 0
     problem: str | None = None
 
 
@@ -232,7 +254,9 @@ class Result(BaseModel):
     needs_extra_confirmation: bool = False
     extra_confirmation_reasons: list[str] = []
     address: str | None = None
+    kitchen_note: str = ""
     delivery_note: str = ""
+    warnings: list[str] = []  # Something to know before saying yes, such as a later arrival.
     order: Order | None = None
     cart: int | None = None
     people: list[str] = []
@@ -248,7 +272,9 @@ def allowed(d, diet, allergens):
     a = {normalize(x) for x in allergens}
     if "nut" in a:
         a.update(["tree_nut", "peanut"])
-    if set(d["allergens"]) & a:
+    if a and not listed(d):  # Nothing is known, so nothing can be promised.
+        return False
+    if set(d["allergens"] or []) & a:
         return False
     return (
         diet == "nonveg"
@@ -272,7 +298,16 @@ def broken(limits, items, total):
             return f"{i.name} is not {limits['diet']}."
     cap = limits.get("max_price", NO_CAP)
     if cap < NO_CAP and total > cap:
-        return f"Your cart is ₹{total}, over the ₹{cap} you asked for."
+        asked = f"under ₹{cap + 1}" if limits.get("strict") else f"up to ₹{cap}"
+        return f"Your cart is ₹{total}, over the limit. You asked for {asked}."
+
+
+def later(limits, items):
+    """A warning when the food would arrive after the time the user asked for."""
+    asked, due = limits.get("max_eta", 10000), max((i.arrives_in for i in items), default=0)
+    if due > asked:
+        return [f"You asked for {asked} minutes. This should take about {due}."]
+    return []
 
 
 def blockers(d, allergens):
@@ -280,7 +315,7 @@ def blockers(d, allergens):
     a = {normalize(x) for x in allergens}
     if "nut" in a:
         a.update(["tree_nut", "peanut"])
-    return sorted(set(d["allergens"]) & a)
+    return sorted(set(d["allergens"] or []) & a)
 
 
 def travel(p, r):
@@ -296,16 +331,26 @@ def travel(p, r):
     return math.ceil(2 * 6371 * math.asin(math.sqrt(min(1, h))) * 60 / 30)
 
 
-def item(d, p, n=1, who=None):
+def listed(d):
+    """Does the menu say anything about allergens? An empty list is an answer, a gap is not."""
+    return d.get("allergens_known", True) and d.get("allergens") is not None
+
+
+def item(d, p, n=1, who=None, line="", note=""):
     r = restaurants[d["restaurant_id"]]
+    eta = d["prep_minutes"] + travel(p, r)
     return Item(
-        **d,
+        **{**d, "allergens": d.get("allergens") or [], "allergens_known": listed(d)},
         restaurant=r["name"],
         restaurant_rating=r["rating"],
+        restaurant_rating_count=r.get("rating_count"),
         cuisine=r["cuisine"],
-        eta=d["prep_minutes"] + travel(p, r),
+        eta=eta,
+        arrives_in=eta + HOLD_MINUTES,
         quantity=n,
         who=who,
+        line=line or d["id"],
+        note=note,
     )
 
 
@@ -355,9 +400,9 @@ def menu(p, restaurant_id):
 
 
 SORTS = {
-    "rating": lambda i: (-i.rating, i.eta, i.price, i.id),
-    "price": lambda i: (i.price, i.eta, -i.rating, i.id),
-    "eta": lambda i: (i.eta, -i.rating, i.price, i.id),
+    "rating": lambda i: (-(i.rating or 0), i.eta, i.price, i.id),
+    "price": lambda i: (i.price, i.eta, -(i.rating or 0), i.id),
+    "eta": lambda i: (i.eta, -(i.rating or 0), i.price, i.id),
 }
 
 
@@ -394,7 +439,7 @@ def search(
                 continue
             if restaurant_name.lower() not in r["name"].lower():
                 continue
-            if cuisine.lower() not in r["cuisine"].lower() or r["rating"] < min_rating:
+            if cuisine.lower() not in r["cuisine"].lower() or (r["rating"] or 0) < min_rating:
                 continue
             text = f"{r['name']} {r['cuisine']}" if by_restaurant else d["name"]
             if not all(w in text.lower() for w in words):
@@ -411,7 +456,7 @@ def search(
                         left_out[a] = left_out.get(a, 0) + 1
                 continue
             i = item(d, p)
-            if i.eta <= max_eta:
+            if i.arrives_in <= max_eta:
                 yield i
 
     found, note = list(matches(False)), None

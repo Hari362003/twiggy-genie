@@ -43,11 +43,23 @@ def init():
   CREATE TABLE IF NOT EXISTS friends(id INTEGER PRIMARY KEY AUTOINCREMENT,code TEXT REFERENCES groups,hash TEXT UNIQUE,name TEXT COLLATE NOCASE,diet TEXT NOT NULL,allergens TEXT NOT NULL,lines TEXT NOT NULL,UNIQUE(code,name));
   CREATE TABLE IF NOT EXISTS memory(uid INTEGER PRIMARY KEY REFERENCES users,prefs TEXT NOT NULL DEFAULT '{}',state TEXT NOT NULL DEFAULT '{}');
   CREATE TABLE IF NOT EXISTS tickets(hash TEXT PRIMARY KEY,uid INTEGER REFERENCES users,basis TEXT NOT NULL,total INTEGER NOT NULL,expires REAL NOT NULL,state TEXT NOT NULL,order_id TEXT);
+  CREATE TABLE IF NOT EXISTS cart_notes(uid INTEGER REFERENCES users,number INTEGER,items TEXT NOT NULL,kitchen TEXT NOT NULL,PRIMARY KEY(uid,number));
+  CREATE TABLE IF NOT EXISTS amendments(hash TEXT PRIMARY KEY,uid INTEGER REFERENCES users,order_id TEXT REFERENCES orders,revision INTEGER NOT NULL,draft TEXT NOT NULL,basis TEXT NOT NULL,total INTEGER NOT NULL,expires REAL NOT NULL,state TEXT NOT NULL);
+  CREATE TABLE IF NOT EXISTS order_history(order_id TEXT REFERENCES orders,revision INTEGER,at REAL NOT NULL,payload TEXT NOT NULL,difference INTEGER NOT NULL,PRIMARY KEY(order_id,revision));
   CREATE TABLE IF NOT EXISTS places(uid INTEGER REFERENCES users,label TEXT COLLATE NOCASE,city TEXT NOT NULL,address TEXT NOT NULL,lat REAL,lng REAL,PRIMARY KEY(uid,label));
   """)
         columns = {r["name"] for r in db.execute("PRAGMA table_info(groups)")}
         if "shared" not in columns:
             db.execute("ALTER TABLE groups ADD COLUMN shared TEXT NOT NULL DEFAULT '[]'")
+        # Orders placed before changes were possible keep a NULL deadline, so they stay closed.
+        columns = {r["name"] for r in db.execute("PRAGMA table_info(orders)")}
+        for name, kind in {
+            "edit_until": "REAL",
+            "revision": "INTEGER NOT NULL DEFAULT 1",
+            "terms": "TEXT NOT NULL DEFAULT '{}'",
+        }.items():
+            if name not in columns:
+                db.execute(f"ALTER TABLE orders ADD COLUMN {name} {kind}")
         # An older database kept a single cart on the user row.
         columns = {r["name"] for r in db.execute("PRAGMA table_info(users)")}
         if "active" not in columns:
@@ -147,6 +159,9 @@ class Cart:
     people: list[str] = field(default_factory=list)  # Empty means the account holder.
     limits: dict = field(default_factory=dict)
     group: Group | None = None
+    # dish id: [{"id", "text", "quantity"}]. Portions that are not listed have no note.
+    notes: dict[str, list[dict]] = field(default_factory=dict)
+    kitchen: str = ""  # A note for the whole order, such as how to pack it.
 
     def servings(self):
         """Every (dish, quantity, friend). The account holder's own dishes have no friend."""
@@ -155,6 +170,24 @@ class Cart:
         for friend in self.group.friends if self.group else ():
             for key, n in friend.lines.items():
                 yield key, n, friend
+
+    def portions(self):
+        """Every (dish, quantity, friend, line id, note). A noted portion is its own line."""
+        for key, n, friend in self.servings():
+            marks = [] if friend else self.marks(key)
+            for m in marks:
+                yield key, m["quantity"], None, f"{key}:{m['id']}", m["text"]
+            if plain := n - sum(m["quantity"] for m in marks):
+                yield key, plain, friend, key, ""
+
+    def marks(self, key):
+        """The notes on one dish, cut to the portions that are still in the cart."""
+        left, kept = self.lines.get(key, 0), []
+        for m in self.notes.get(key, []):
+            if n := min(left, m["quantity"]):
+                kept.append({**m, "quantity": n})
+                left -= n
+        return kept
 
     @property
     def count(self):
@@ -222,6 +255,9 @@ def carts(db, uid):
         )
         for r in rows
     }
+    for r in db.execute("SELECT * FROM cart_notes WHERE uid=?", (uid,)):
+        if cart := found.get(r["number"]):
+            cart.notes, cart.kitchen = json.loads(r["items"]), r["kitchen"]
     shared = db.execute(
         "SELECT * FROM groups WHERE uid=? AND state IN ('open','closed')", (uid,)
     )

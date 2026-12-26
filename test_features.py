@@ -77,7 +77,7 @@ class Cards(Base):
 
     def test_nothing_in_time_shows_the_quickest(self):
         chat = self.chat().say("10 mins delivery")
-        etas = [c["eta"] for c in chat.event["cards"]]
+        etas = [c["arrives_in"] for c in chat.event["cards"]]
         self.assertEqual(etas, sorted(etas))
         self.assertGreater(etas[0], 10)
         self.assertIn("Set my location", chat.event["suggest"])

@@ -102,13 +102,16 @@ def doubt(talk, what):
     return Reply(text=f"Is {what} an allergy for you? Say yes and I'll keep it out of everything, or no to carry on. I haven't changed or ordered anything.", suggest=[f"I'm allergic to {what}", "No, it isn't"])  # fmt: skip
 
 
-async def early(talk):
-    """The first answer that applies, or None. Facts about allergies are never held back."""
+def guard(talk):
+    """What comes before anything else: secrets, and an allergy that no rule could read."""
     if SECRET.search(talk.turn.text):
         return Reply(text="Please don't share a PIN, OTP or card number here. I never need one, and I haven't kept it. Payments in this demo are simulated, and a real one belongs only in your payment app.")  # fmt: skip
+    return unwell(talk, nlu.clean(talk.turn.text).rstrip(".!? "))
+
+
+async def early(talk):
+    """The first answer that applies, or None. Facts about allergies are never held back."""
     t = nlu.clean(talk.turn.text).rstrip(".!? ")
-    if reply := unwell(talk, t):
-        return reply
     if re.search(r"\ballerg|\bintoleran", t):
         return None
     for pattern, fn in EARLY:
@@ -130,7 +133,7 @@ async def hesitation(talk, t, m):
     if not talk.turn.confirmation_id:
         return None
     talk.account.withdraw()  # The next yes has to follow a fresh look at the order.
-    return Reply(text="I'll wait for a clear confirmation. Nothing has been ordered and your cart is saved.", suggest=["Checkout"])
+    return Reply(text="I'll wait for a clear confirmation. Nothing has been ordered and your cart is saved.", suggest=["Review my order"])
 
 
 @on(r"\b(?:don't|do not|won't|not going to|rather not|not comfortable|refuse to)\b.*\b(?:share|give|tell|allow|sharing|giving)\b.*\b(?:location|address|gps)\b")
@@ -258,7 +261,7 @@ def recent(talk):
 def arrival(o):
     if o.status in ("DELIVERED", "CANCELLED") or not o.placed_at:
         return ""
-    return f" The estimate is {o.eta} min from ordering, about {clock(o.placed_at + o.eta * 60)}."
+    return f" The estimate is {o.arrives_in} min from ordering, about {clock(o.placed_at + o.arrives_in * 60)}."
 
 
 async def standing(talk, lead=""):
@@ -311,8 +314,10 @@ async def receipt(talk, t, m):
         return None if held.items else Reply(text="There's no order yet, so there's no bill. What would you like?")
     r = await talk.call("track_order", order_id=o.order_id)
     o = r.order
-    rows = "\n".join(f"{i.quantity} × {i.name} · ₹{i.price * i.quantity}" for i in o.items)
-    note = f"\nDelivery note: {o.delivery_note}" if o.delivery_note else ""
+    rows = rules.lines(o)
+    note = f"\nDelivery instructions: {o.delivery_note}" if o.delivery_note else ""
+    if o.changes:
+        note += f"\nChanged {len(o.changes)} time{'s' * (len(o.changes) > 1)} after ordering: " + ", ".join(f"{'+' if c.difference > 0 else '−'}₹{abs(c.difference):,}" if c.difference else "no price change" for c in o.changes)
     return Reply(text=f"Receipt for order {o.order_id}\n{rows}\nFees ₹0 (this demo adds none)\nTotal ₹{o.total}, {rules.PAY[o.payment_method]}, simulated. Status: {o.status}.{note}", result=r)  # fmt: skip
 
 
@@ -333,7 +338,7 @@ async def delay(talk, t, m):
     o = recent(talk)
     if not o or nlu.food_words(t) or re.search(r"\bcancel\b", t):
         return None
-    late = time.time() > o.placed_at + o.eta * 60 and o.status not in ("DELIVERED", "CANCELLED")
+    late = time.time() > o.placed_at + o.arrives_in * 60 and o.status not in ("DELIVERED", "CANCELLED")
     r = await standing(talk)
     r.text = ("I'm sorry about the delay. It is past the first estimate. " if late else "I'm sorry about the wait. ") + r.text
     r.text += " That's the only estimate the simulator gives."
@@ -346,7 +351,7 @@ async def cancel_it(talk, t, m):
     o = recent(talk)
     if talk.turn.confirmation_id:
         talk.account.withdraw()
-        return Reply(text="Okay, I haven't ordered anything. Your cart is saved.", suggest=["Checkout"])
+        return Reply(text="Okay, I haven't ordered anything. Your cart is saved.", suggest=["Review my order"])
     if talk.account.holding() or not o or o.status in ("DELIVERED", "CANCELLED"):
         return None
     return await talk.cancel()
@@ -426,12 +431,14 @@ async def fees(talk, t, m):
 
 @on(r"\b(?:add|with|want|need|get|some|any)?\s*(?:extra|additional|more|double) (cheese|chutney|coconut chutney|sambar|sauce|butter|ghee|onions?|masala|gravy|spice|chilli|salt|toppings?)\b|\b(?:make it|make that)? ?extra (spicy|hot|crispy)\b|\bno (coriander|cilantro|curry leaves|salt|sugar)\b")
 async def custom(talk, t, m):
+    if nlu.NEGATED.search(t) or re.match(r"(?:is|are|was|does|how|why)\b", t):
+        return None
     what = m[1] or m[2] or m[3]
     if m[2] in ("spicy", "hot"):
-        text = "The menus here don't offer extra spice as an option, so I can't promise it. I can look for a hotter dish for this order instead."
+        text = "There's no dish in your cart to note that for. The menus don't offer extra spice as an option, but I can look for a hotter dish."
         return Reply(text=text, suggest=["Something spicier", "Show me something spicy"])
     ask = f"leaving out {what}" if m[3] else f"extra {what}"
-    text = f"The menus here have no option for {ask}, and I can't pass a request to the kitchen, so I won't promise it."
+    text = f"The menus here have no option or price for {ask}, so I can't promise it or add a charge for it."
     rest = re.sub(r"\b(?:add|with|and)\b\s*$|^\s*(?:and|with)\b", "", re.sub(m.re, " ", t)).strip(" ,")
     rest = re.sub(r"\b(?:and|with|plus)\s*$", "", rest).strip(" ,")
     if nlu.food_words(rest) and not talk.account.holding():
@@ -446,28 +453,6 @@ async def custom(talk, t, m):
 async def onion(talk, t, m):
     what = (m[1] or m[2]).rstrip("s")
     return Reply(text=f"I cannot verify a {what}-free dish. The menus don't list {what} and can't take that request, so please check with the restaurant. Dishes marked Jain-friendly are the closest match I have.", suggest=["Show me Jain dishes"])  # fmt: skip
-
-
-# Delivery notes
-
-NOTE = re.compile(
-    r"\b(?:don't|do not|please don't|no need to|never) (?:ring|call|knock|buzz|honk)\b[^.!?;]*|"
-    r"\b(?:leave|drop|keep|hand) (?:it|the (?:food|order|bag|parcel)|my (?:food|order)) (?:at|with|near|outside|by|to)\b[^.!?;]*|"
-    r"\b(?:call|ring|text) me when\b[^.!?;]*",
-    re.I,
-)
-
-
-async def note(talk):
-    m = NOTE.search(talk.turn.text.replace("’", "'"))
-    if not m or nlu.question(talk.turn.text):
-        return None
-    words = re.sub(r"[^\w' ,-]", "", m[0]).strip()[:120]
-    words = words[0].upper() + words[1:]
-    if talk.turn.confirmation_id:
-        talk.account.withdraw()
-    talk.account.wish(note=words)
-    return Reply(text=f"Saved for your next delivery: “{words}”. It will show on the checkout and the order. This is a demo, so no rider reads it.")  # fmt: skip
 
 
 # Bills
@@ -637,7 +622,7 @@ async def plan_meal(talk, t, diners=None):
     if not found:
         return Reply(text="I can't cover everyone. " + mealplan.obstacle(p, named, cap, eta, exclude))
     rows = "\n".join(
-        f"{'You' if d.name == 'me' else d.name}: {i.name} · ₹{i.price} · {i.rating}★, {'Jain-friendly' if d.diet == 'jain' else rules.KIND[i.veg_type]}"
+        f"{'You' if d.name == 'me' else d.name}: {i.name} · ₹{i.price} · {rules.stars(i.rating)}, {'Jain-friendly' if d.diet == 'jain' else rules.KIND[i.veg_type]}"
         for d, i in found.picks
     )
     # At most one of the diners is the account holder: the first who can be served as them.
@@ -646,7 +631,7 @@ async def plan_meal(talk, t, diners=None):
         "seats": [{"name": d.name, "diet": d.diet, "allergens": d.allergens, "dish_id": i.id} for d, i in found.picks],
     }  # fmt: skip
     why = [f"₹{found.total} in total" + (f", within ₹{cap}" if cap < rules.NO_CAP else "")]
-    why.append(f"about {found.eta} min" + (f", within {eta}" if eta < 10000 else ""))
+    why.append(f"about {found.arrives_in} min" + (f", within {eta}" if eta < 10000 else ""))
     return Reply(
         text=f"{found.restaurant} can feed all {len(named)}:\n{rows}\n{' and '.join(why)}. Each dish suits that person's diet, and these are the best rated that fit. Shall I put this in a cart?",
         suggest=["Yes, add it", "Not now"],
@@ -692,7 +677,7 @@ async def in_cart(talk, t):
         return None
     rows = "\n".join(f"{i.name}: {rules.KIND[i.veg_type]}, spice {i.spice_level}/5, " + (f"lists {', '.join(i.allergens).replace('_', ' ')}" if i.allergens else "lists none of the allergens the menu tracks") for i in r.items)
     talk.account.withdraw()  # The question interrupts a checkout, so the next yes needs a fresh preview.
-    return Reply(text=f"From the menu:\n{rows}\n{CARE if re.search(r'safe|contain|allerg|free', t) else 'Your cart is unchanged.'}", suggest=["Checkout"])  # fmt: skip
+    return Reply(text=f"From the menu:\n{rows}\n{CARE if re.search(r'safe|contain|allerg|free', t) else 'Your cart is unchanged.'}", suggest=["Review my order"])  # fmt: skip
 
 
 async def inquire(talk):
@@ -707,7 +692,7 @@ async def inquire(talk):
         if rows:
             low = m[1] in ("least", "less", "lowest", "mildest")
             o, i = sorted(rows, key=lambda x: x[1].spice_level * (1 if low else -1))[0]
-            return Reply(text=f"{i.name} from {i.restaurant} is the {'mildest' if low else 'spiciest'} of these at spice {i.spice_level}/5, ₹{i.price}, about {i.eta} min. Want me to add it?", offers=[o])
+            return Reply(text=f"{i.name} from {i.restaurant} is the {'mildest' if low else 'spiciest'} of these at spice {i.spice_level}/5, ₹{i.price}, about {i.arrives_in} min. Want me to add it?", offers=[o])
     if (len(offers) > 1 or re.search(r"\bor\b|\bcompare\b|\bvs\b|\bversus\b", t)) and re.search(r"\bcompare\b|\bdifference\b|\bor\b.*\b(?:better|cheaper|faster)$|\bwhich (?:one )?(?:is|gives?|has|would)\b.*\b(?:better|best|more|cheaper|faster|value|quicker)\b|\bbetter,", t):
         return await compare(talk, t, hit, offers)
     if not offers:
@@ -731,7 +716,7 @@ async def inquire(talk):
     contains = f"lists {', '.join(i.allergens).replace('_', ' ')}" if i.allergens else "lists none of the allergens the menu tracks"
     fresh = "It's available right now. " if re.search(r"\bavailable\b|\bstock\b", t) else ""
     care = " " + CARE if re.search(r"\bsafe\b|\bcontain|\ballerg|\bfree\b|\beat\b", t) else ""
-    return Reply(text=f"{fresh}{i.name} from {i.restaurant}: {rules.KIND[i.veg_type]}, ₹{i.price}, about {i.eta} min, spice {i.spice_level}/5. It {contains}.{care} Want me to add it?", offers=[o])  # fmt: skip
+    return Reply(text=f"{fresh}{i.name} from {i.restaurant}: {rules.KIND[i.veg_type]}, ₹{i.price}, about {i.arrives_in} min, spice {i.spice_level}/5. It {contains}.{care} Want me to add it?", offers=[o])  # fmt: skip
 
 
 def blocked(talk, d):
@@ -774,18 +759,18 @@ async def compare(talk, t, hit, offers):
         if len(pair) < 2:
             return Reply(text="Which two dishes should I compare? Name them, or ask for a list first.")
     (oa, a), (ob, b) = pair[:2]
-    rows = "\n".join(f"{n}. {i.name} · {i.restaurant} · ₹{i.price} · {i.eta} min · spice {i.spice_level}/5 · {i.rating}★ · {('lists ' + ', '.join(i.allergens).replace('_', ' ')) if i.allergens else 'no listed allergens'}" for n, i in enumerate((a, b), 1))
+    rows = "\n".join(f"{n}. {i.name} · {i.restaurant} · ₹{i.price} · {i.arrives_in} min · spice {i.spice_level}/5 · {rules.stars(i.rating)} · {('lists ' + ', '.join(i.allergens).replace('_', ' ')) if i.allergens else 'no listed allergens'}" for n, i in enumerate((a, b), 1))
     notes = []
     if a.price != b.price:
         low, high = sorted((a, b), key=lambda i: i.price)
         notes.append(f"{low.name} saves ₹{high.price - low.price}")
-    if a.eta != b.eta:
-        quick, slow = sorted((a, b), key=lambda i: i.eta)
-        notes.append(f"{quick.name} is about {slow.eta - quick.eta} min sooner")
+    if a.arrives_in != b.arrives_in:
+        quick, slow = sorted((a, b), key=lambda i: i.arrives_in)
+        notes.append(f"{quick.name} is about {slow.arrives_in - quick.arrives_in} min sooner")
     if a.spice_level != b.spice_level:
         notes.append(f"{max((a, b), key=lambda i: i.spice_level).name} is listed as spicier")
-    best = min((a, b), key=lambda i: (i.eta, i.price)) if re.search(r"\bfast|\bquick", t) else min((a, b), key=lambda i: (i.price, i.eta))
-    why = "if you're in a hurry" if re.search(r"\bfast|\bquick", t) else "if you're not in a hurry" if a.eta != b.eta and best.eta == max(a.eta, b.eta) else "on price" if a.price != b.price else "on time"
+    best = min((a, b), key=lambda i: (i.arrives_in, i.price)) if re.search(r"\bfast|\bquick", t) else min((a, b), key=lambda i: (i.price, i.arrives_in))
+    why = "if you're in a hurry" if re.search(r"\bfast|\bquick", t) else "if you're not in a hurry" if a.arrives_in != b.arrives_in and best.arrives_in == max(a.arrives_in, b.arrives_in) else "on price" if a.price != b.price else "on time"
     text = f"{rows}\n{'. '.join(notes) or 'They match on price, time and spice'}. I'd choose {best.name} {why}. The menu doesn't list portion size or every ingredient."
     return Reply(text=text, offers=[oa, ob])
 

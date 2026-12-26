@@ -79,7 +79,7 @@ def search_restaurants(
     veg_only: bool = False,
 ) -> Reply:
     """Find open restaurants in the user's city and the dishes there that match.
-    query matches dish names, then restaurant names. max_price is INR per dish, max_eta is total delivery minutes,
+    query matches dish names, then restaurant names. max_price is INR per dish, max_eta is total minutes from ordering to delivery (arrives_in),
     min_rating applies to the restaurant. The user's diet and allergies are always enforced."""
     return run(ctx, "search_restaurants", locals())
 

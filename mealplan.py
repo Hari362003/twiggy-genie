@@ -30,7 +30,7 @@ class Plan(BaseModel):
     restaurant_id: str
     restaurant: str
     total: int
-    eta: int
+    arrives_in: int
     picks: list  # (Diner, Item)
 
 
@@ -88,7 +88,7 @@ def menus(p, max_eta):
         r = restaurants[d["restaurant_id"]]
         if r["city"] == p.city and r["is_open"] and in_stock(d) and r["cuisine"] != "Desserts":
             i = item(d, p)
-            if i.eta <= max_eta:
+            if i.arrives_in <= max_eta:
                 found.setdefault(r["id"], []).append(i)
     return found
 
@@ -102,8 +102,8 @@ def useful(menu, diner, exclude):
         and allowed(i.model_dump(), "nonveg", exclude)
     ]
     kept = []
-    for i in sorted(fits, key=lambda i: (i.price, -i.rating, i.eta, i.id)):
-        if not kept or i.rating > kept[-1].rating:
+    for i in sorted(fits, key=lambda i: (i.price, -(i.rating or 0), i.arrives_in, i.id)):
+        if not kept or (i.rating or 0) > (kept[-1].rating or 0):
             kept.append(i)
     return kept
 
@@ -115,7 +115,7 @@ def best(menu, diners, cap, exclude):
         step = {}
         for spent, (score, picks) in totals.items():
             for i in useful(menu, diner, exclude):
-                cost, value = spent + i.price, round(score + i.rating, 1)
+                cost, value = spent + i.price, round(score + (i.rating or 0), 1)
                 if cost <= cap and (cost not in step or value > step[cost][0]):
                     step[cost] = (value, [*picks, i])
         totals = step
@@ -132,7 +132,7 @@ def solve(p, diners, cap=NO_CAP, max_eta=10000, exclude=(), sort="rating"):
     for rid, menu in menus(p, max_eta).items():
         if found := best(menu, diners, limit, exclude):
             cost, score, picks = found
-            options.append((cost, score, max(i.eta for i in picks), rid, picks))
+            options.append((cost, score, max(i.arrives_in for i in picks), rid, picks))
     if not options:
         return None
     order = {
@@ -145,7 +145,7 @@ def solve(p, diners, cap=NO_CAP, max_eta=10000, exclude=(), sort="rating"):
         restaurant_id=rid,
         restaurant=restaurants[rid]["name"],
         total=cost,
-        eta=eta,
+        arrives_in=eta,
         picks=list(zip(diners, picks)),
     )
 
@@ -155,7 +155,7 @@ def obstacle(p, diners, cap, max_eta, exclude=()):
     if cap < NO_CAP and (x := solve(p, diners, NO_CAP, max_eta, exclude, "price")):
         return f"The lowest total for everyone is ₹{x.total}, above your ₹{cap}. Raise the budget?"
     if max_eta < 10000 and (x := solve(p, diners, cap, 10000, exclude, "eta")):
-        return f"The quickest that suits everyone takes about {x.eta} minutes. Allow more time?"
+        return f"The quickest that suits everyone takes about {x.arrives_in} minutes. Allow more time?"
     for d in diners:
         if not solve(p, [d], NO_CAP, 10000, exclude):
             return f"No open restaurant in {p.city} has a dish for the {DIETS[d.diet]} diner. Everyone else could still be served, but I won't leave anyone out. Would you like to try another time or order separately?"

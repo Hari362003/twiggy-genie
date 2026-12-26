@@ -2,7 +2,7 @@ FROM python:3.12-slim
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt && useradd --create-home genie && mkdir /data && chown genie /data
-COPY app.py account.py answers.py language.py mealplan.py weather.py cards.py context.py groups.py places.py report.py quota.py providers.py connection.py gemini_api.py planner.py agent.py rules.py nlu.py gateway.py commerce.py store.py domain.py ./
+COPY app.py account.py lifecycle.py remarks.py amendments.py remarks_chat.py amend_chat.py answers.py language.py mealplan.py weather.py cards.py context.py groups.py places.py report.py quota.py providers.py connection.py gemini_api.py planner.py agent.py rules.py nlu.py gateway.py commerce.py store.py domain.py ./
 COPY evaluation.json evaluation-gemini.json evaluation-cases.json ./
 COPY web/ web/
 COPY data/ data/

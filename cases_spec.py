@@ -11,7 +11,7 @@ import concurrent.futures
 import json
 import time
 
-from cases import MENU, case, clock, wants
+from cases import MENU, WINDOW, case, clock, wants
 
 NONVEG = {"diet": "nonveg"}
 SOUTH = [("md", 1), ("idli", 3), ("md", 5), ("vada", 7), ("idli", 9), ("md", 12), ("pd", 15)]
@@ -327,7 +327,7 @@ def ordered(seconds=0, **items):
     def setup(s):
         held(**items)(s)
         s.say("checkout").say("yes")
-        clock.offset += seconds
+        clock.offset += seconds + (WINDOW if seconds else 0)  # Past the window, then as before.
 
     return setup
 

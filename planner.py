@@ -199,7 +199,7 @@ async def select_from_results(http, settings, text, items, quantity, usage):
             "name": i.name,
             "cost": i.price * quantity,
             "spice": i.spice_level,
-            "minutes": i.eta,
+            "minutes": i.arrives_in,
             "restaurant": i.restaurant,
         }
         for i in items
@@ -266,7 +266,7 @@ def decode(msg, tools):
 def eligible(i, limits):
     return all(
         allowed(i.model_dump(), a.diet or "nonveg", a.exclude)
-        and i.eta <= a.max_eta
+        and i.arrives_in <= a.max_eta
         and not any(w in i.name.lower() for w in a.avoid)
         for a in limits
     )
@@ -536,7 +536,7 @@ async def run(turn, profile, call, tools, usage, settings, current, prior, home=
                             "quantity",
                             "restaurant",
                             "restaurant_id",
-                            "eta",
+                            "arrives_in",
                             "spice_level",
                         }
                     )

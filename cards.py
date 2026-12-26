@@ -2,6 +2,8 @@
 
 from pydantic import BaseModel, Field
 
+from domain import restaurants as places
+
 
 class Dish(BaseModel):
     id: str
@@ -9,8 +11,11 @@ class Dish(BaseModel):
     price: int
     veg_type: str
     spice_level: int
-    rating: float
+    rating: float | None = None
+    rating_count: int | None = None
     allergens: list[str] = []
+    allergens_known: bool = True
+    arrives_in: int = 0
 
 
 class Card(BaseModel):
@@ -18,9 +23,11 @@ class Card(BaseModel):
 
     restaurant_id: str
     restaurant: str
+    city: str = ""
     cuisine: str
-    rating: float
-    eta: int
+    rating: float | None = None  # The restaurant's own rating. A dish has its own.
+    rating_count: int | None = None
+    arrives_in: int
     price_from: int
     dishes: int
     dish: Dish | None = None
@@ -70,8 +77,10 @@ def restaurants(items, taste=None, first="", limit=8, dish=True, ranked=False):
                 restaurant_id=k,
                 restaurant=i.restaurant,
                 cuisine=i.cuisine,
+                city=places[k]["city"],
                 rating=i.restaurant_rating,
-                eta=i.eta if dish else min(x.eta for x in group),
+                rating_count=i.restaurant_rating_count,
+                arrives_in=i.arrives_in if dish else min(x.arrives_in for x in group),
                 price_from=min(x.price for x in group),
                 dishes=len(group),
                 dish=show(i) if dish else None,

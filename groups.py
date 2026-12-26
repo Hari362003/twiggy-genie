@@ -391,7 +391,7 @@ def show(db, row, me):
     if row["order_id"]:
         # The order is the record of what was bought. Nothing of the host's address is shown.
         order = commerce.order_in(db, uid, row["order_id"])
-        page["order"] = {"status": order.status, "eta": order.eta}
+        page["order"] = {"status": order.status, "eta": order.eta, "arrives_in": order.arrives_in}
         served = [(i.who or row["host"], i.model_dump()) for i in order.items]
     elif live:
         cart = store.carts(db, uid)[row["number"]]

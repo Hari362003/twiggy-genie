@@ -35,6 +35,12 @@ from pathlib import Path
 INDIA = timezone(timedelta(hours=5, minutes=30))
 VARIANTS = ["original", "paraphrase 1", "paraphrase 2", "changed fixture"]
 SHARDS = 4
+try:
+    from lifecycle import EDIT_SECONDS, HOLD_MINUTES as HOLD, STEP_SECONDS
+
+    WINDOW = EDIT_SECONDS - STEP_SECONDS  # How much later an order is accepted than before.
+except ImportError:  # An older version of the app without a change window.
+    HOLD = WINDOW = 0
 
 # key: (name, price, minutes, kind, spice, allergens, rating, Jain-friendly, restaurant)
 MENU = {
@@ -102,7 +108,7 @@ def boot():
 
     import app
 
-    for name in ("commerce", "account", "answers", "agent", "groups", "store", "app"):
+    for name in ("commerce", "account", "answers", "agent", "groups", "store", "app", "lifecycle", "amendments", "amend_chat"):
         module = sys.modules.get(name)
         if module and hasattr(module, "time"):
             module.time = clock
@@ -145,9 +151,13 @@ class Fixture:
                 dish = dict(zip(("name", "price", "prep_minutes", "veg_type", "spice_level", "allergens", "rating", "jain_friendly"), v, strict=False))  # fmt: skip
                 dish["id"] = f"F{'9' * bool(tag)}{n:03}"
                 dish["price"] += price + 10 * bool(tag)
-                dish["prep_minutes"] += minutes
+                # Minutes in a case are what the customer is told, with the change window included.
+                dish["prep_minutes"] += minutes - HOLD
                 dish["restaurant_id"] = self.places[tag + v[8]]["id"]
-                dish |= (edit or {}).get(tag + key, {})
+                changed = dict((edit or {}).get(tag + key, {}))
+                if "prep_minutes" in changed:
+                    changed["prep_minutes"] -= HOLD
+                dish |= changed
                 domain.dishes[dish["id"]] = self.data[tag + key] = dish
         nlu.NAMES = {r["name"].lower(): r["name"] for r in domain.restaurants.values()}
         # The app reads its dish words from the menus when it starts, so a new menu renews them.
@@ -169,7 +179,7 @@ class Fixture:
                 return self.city
             if not b:
                 return self.places[a]["name"] if plain else re.escape(self.places[a]["name"])
-            return str(self.data[a]["prep_minutes" if b == "eta" else b])
+            return str(self.data[a]["prep_minutes"] + HOLD if b == "eta" else self.data[a][b])
 
         return re.sub(r"<([@\w]+(?:\.\w+)?)>", value, pattern)
 

@@ -460,7 +460,7 @@ def intent(text):
         return "track"
     if commanded(CLEAR, t):
         return "clear"
-    if full(r"(?:please\s*)?(?:preview|checkout|check out|review order|bill)(?: please)?", t):  # fmt: skip
+    if full(r"(?:please\s*)?(?:preview|checkout|check out|(?:review|check) (?:my |the |this )?order(?: now)?|bill)(?: please)?", t):  # fmt: skip
         return "preview"
     if re.search(r"\b(?:cart|basket)\b", t) and not re.search(r"\b(?:add|put)\b", t):
         return "cart"
@@ -951,7 +951,7 @@ def cart_named(text):
 OPEN = r"(?:(?:please|can you|could you|show|open|view|see|check|go|switch|back|use|select|start|create|make|me|to|now|what's|what is|let's|i want|a)\s*)*"
 BUY_CART = (
     r"(?:(?:please|can you|could you|now|i want to|i'd like to|let's|just|ok|okay)\s+)*"
-    r"(?:place|order|check ?out|pay|proceed|buy|book|confirm|finish)(?: (?:the|my|an|this|that|with|for|to|order|payment|checkout|pay|and))*(?: (?:please|now))*"
+    r"(?:place|order|check ?out|review|pay|proceed|buy|book|confirm|finish)(?: (?:the|my|an|this|that|with|for|to|order|payment|checkout|pay|and))*(?: (?:please|now))*"
 )
 PAYMENTS = {
     "upi": r"upi|gpay|google pay|phonepe|paytm|bhim",
