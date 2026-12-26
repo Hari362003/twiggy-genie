@@ -27,6 +27,7 @@ def measure(data):
     model = data.get("model", "")
     return {
         "model": model,
+        "version": data.get("config", {}).get("agent", "unknown"),
         "date": data.get("date"),
         "total": len(asked),
         "evaluated": len(cases),
@@ -53,6 +54,12 @@ def measure(data):
             for c in cases
         ],
     }
+
+
+def cases():
+    """The 200 development cases, with the replay of every run. Kept apart from the scores above."""
+    file = Path("evaluation-cases.json")
+    return json.loads(file.read_text(encoding="utf8")) if file.exists() else {}
 
 
 def runs():

@@ -2,6 +2,7 @@
 
 import json
 import unittest
+from collections import Counter
 from pathlib import Path
 
 import httpx
@@ -53,11 +54,21 @@ class Report(unittest.TestCase):
             said["cases_answered_without_model"],
         )
 
+    def test_development_cases_add_up_and_hold_no_secrets(self):
+        data = report.cases()
+        counts = Counter(r["result"] for r in data["runs"])
+        self.assertEqual({k: data["summary"][k] for k in counts}, dict(counts))
+        self.assertEqual(sum(counts.values()), data["summary"]["planned"])
+        text = json.dumps(data["runs"])
+        self.assertNotRegex(text, r"Private Lane|Hidden Road|\b[0-9a-f]{16}\b|\b[\w-]{40,}\b")
+
     def test_page_and_results_need_no_account(self):
         page = httpx.get(BASE + "/evaluation", trust_env=False)
         self.assertEqual(page.status_code, 200)
         runs = httpx.get(BASE + "/eval-results", trust_env=False).json()
         self.assertEqual(set(runs), {"gemini", "rules"})
+        cases = httpx.get(BASE + "/eval-cases", trust_env=False).json()
+        self.assertEqual((len(cases["cases"]), len(cases["runs"])), (200, 800))
         self.assertTrue(runs["gemini"]["model"])
         self.assertEqual((runs["rules"]["model"], runs["rules"]["usd"]), ("", 0))
 

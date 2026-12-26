@@ -87,7 +87,7 @@ def start(uid, restaurant_id, host):
                 commerce.write(db, uid, cart)
             code = secrets.token_urlsafe(16)
             db.execute(
-                "INSERT INTO groups VALUES(?,?,?,?,?,?,'open',NULL)",
+                "INSERT INTO groups(code,uid,number,restaurant_id,host,expires,state) VALUES(?,?,?,?,?,?,'open')",
                 (code, uid, number, restaurant_id, host, time.time() + HOURS * 3600),
             )
         commerce.activate(db, uid, number)
@@ -137,12 +137,136 @@ def withdraw(db, uid, number):
     )
 
 
+# Dishes the host arranges for people who have not opened a link
+
+
+class Seat(BaseModel):
+    """One diner at a table the host fills, checked against that diner's own rules."""
+
+    name: Name
+    diet: Diet
+    allergens: list[str] = []
+    dish_id: str
+    quantity: int = Field(1, ge=1, le=MAX_PORTIONS)
+
+
+def table(db, uid, cart, restaurant_id):
+    """The group behind a cart, made without a public link when there is none."""
+    if not cart.group:
+        commerce.write(db, uid, cart)
+        db.execute(
+            "INSERT INTO groups(code,uid,number,restaurant_id,host,expires,state) VALUES(?,?,?,?,'You',?,'closed')",
+            (secrets.token_urlsafe(16), uid, cart.number, restaurant_id, time.time() + HOURS * 3600),
+        )  # fmt: skip
+    return store.carts(db, uid)[cart.number].group.code
+
+
+def sit(db, code, seat):
+    """Add a diner, or add a dish to one who is already there."""
+    old = next((f for f in store.friends(db, code) if f.name.lower() == seat.name.lower()), None)
+    if old:
+        old.diet, old.allergens = seat.diet, seat.allergens
+        old.lines[seat.dish_id] = old.lines.get(seat.dish_id, 0) + seat.quantity
+        return keep(db, old)
+    db.execute(
+        "INSERT INTO friends(code,hash,name,diet,allergens,lines) VALUES(?,?,?,?,?,?)",
+        (
+            code,
+            store.digest(secrets.token_urlsafe(32)),  # Nobody holds this token.
+            seat.name,
+            seat.diet,
+            json.dumps(seat.allergens),
+            json.dumps({seat.dish_id: seat.quantity}),
+        ),
+    )
+
+
+def settle(db, uid, number):
+    """Check the finished cart as a whole. An exception undoes every change."""
+    cart = store.carts(db, uid)[number]
+    result = commerce.snapshot(store.eater(db, uid, cart), cart)
+    if issue := commerce.broken(cart.limits, result.items, result.total):
+        raise PolicyError(issue + " Cart unchanged.")
+    commerce.activate(db, uid, number)
+    commerce.revoke(db, uid)
+    return result
+
+
+def seat_all(uid, restaurant_id, mine, seats, limits):
+    """Put a whole meal plan in one new cart, or nothing at all."""
+    with transaction(True) as db:
+        me = store.user(db, uid)[2]
+        number = me.number if not me.busy else commerce.free_number(store.carts(db, uid))
+        cart = Cart(number, dict(mine), [], limits)
+        code = table(db, uid, cart, restaurant_id)
+        for s in seats:
+            sit(db, code, s)
+        return settle(db, uid, number)
+
+
+def hand_over(uid, dish_id, quantity, seat):
+    """Part of the host's line becomes someone else's dish. The rest stays the host's."""
+    with transaction(True) as db:
+        cart = store.user(db, uid)[2]
+        if cart.lines.get(dish_id, 0) < quantity:
+            raise PolicyError("That many portions are not in the cart.")
+        place = dishes[dish_id]["restaurant_id"]
+        if dishes[seat.dish_id]["restaurant_id"] != place:
+            raise PolicyError("That dish is from another restaurant.")
+        cart.lines[dish_id] -= quantity
+        if not cart.lines[dish_id]:
+            del cart.lines[dish_id]
+        commerce.write(db, uid, cart)
+        sit(db, table(db, uid, cart, place), seat)
+        return settle(db, uid, cart.number)
+
+
+# Splitting the bill
+
+
+def share(uid, number, dish_id, on):
+    """Mark one of the host's dishes as shared by everyone, if everyone can eat it."""
+    with transaction(True) as db:
+        cart = shared(db, uid, number)
+        g = cart.group
+        if dish_id not in cart.lines:
+            raise PolicyError("Only your own dishes can be shared.")
+        if on and any(not allowed(dishes[dish_id], f.diet, f.allergens) for f in g.friends):
+            raise PolicyError("That dish doesn't suit everyone in this order, so it can't be shared.")  # fmt: skip
+        ids = [k for k in g.shared if k != dish_id] + [dish_id] * bool(on)
+        db.execute("UPDATE groups SET shared=? WHERE code=?", (json.dumps(ids), g.code))
+
+
+def split(cart):
+    """What each person owes in paise: their own dishes plus an equal part of shared ones.
+
+    Shares always add up to the total. Paise that do not divide go to the first people in
+    the list, one each. Someone who can't eat a shared dish leaves it with the host.
+    """
+    g = cart.group
+    owed = {None: 0} | {f.id: 0 for f in g.friends}
+    for key, n, friend in cart.servings():
+        cost = dishes[key]["price"] * n * 100
+        if friend or key not in g.shared or not all(
+            allowed(dishes[key], f.diet, f.allergens) for f in g.friends
+        ):  # fmt: skip
+            owed[friend and friend.id] += cost
+            continue
+        part, extra = divmod(cost, len(owed))
+        for k, who in enumerate(owed):
+            owed[who] += part + (k < extra)
+    return owed
+
+
 def shown(cart, p):
     """What the host sees: who joined, the rules they are checked against and their dishes."""
-    g = cart.group
+    g, owed = cart.group, split(cart)
     return {
         "code": g.code,
         "open": g.open,
+        "link": g.host != "You",  # A table the host filled alone has no link to share.
+        "shared": g.shared,
+        "you_owe": owed[None] / 100,
         "friends": [
             {
                 "id": f.id,
@@ -150,6 +274,7 @@ def shown(cart, p):
                 "diet": f.diet,
                 "allergens": f.allergens,
                 "items": basket(f, p),
+                "owes": owed[f.id] / 100,
             }
             for f in g.friends
         ],
@@ -260,6 +385,7 @@ def show(db, row, me):
         "hidden": 0,
         "note": "",
         "left": None,
+        "split": [],
         "order": None,
     }
     if row["order_id"]:
@@ -274,6 +400,7 @@ def show(db, row, me):
             (f.name if f else row["host"], item(dishes[k], p, n).model_dump())
             for k, n, f in cart.servings()
         ]
+        page["share"] = split(cart)[me.id] / 100
         eats, avoid = me.eats(p), cart.limits.get("exclude", [])
         here = [d for d in dishes.values() if d["restaurant_id"] == r["id"]]
         fits = [
@@ -287,6 +414,7 @@ def show(db, row, me):
             page["note"] = f"{row['host']}'s order is on hold, so nothing can be added now."
         elif avoid:
             page["note"] = f"{row['host']} asked for no {', '.join(avoid).replace('_', ' ')} in this order."  # fmt: skip
+        page["split"] = [dishes[k]["name"] for k in cart.group.shared if k in cart.lines]
         cap = cart.limits.get("max_price", NO_CAP)
         if cap < NO_CAP:
             spent = sum(i["price"] * i["quantity"] for _, i in served)
@@ -318,7 +446,7 @@ def choose(code, token, choice):
             if not place(p, r).deliverable:
                 raise PolicyError(f"{host}'s order is on hold. Nothing was added.")
             if not allowed(dish, me.diet, me.allergens):
-                raise PolicyError("That dish doesn't suit your diet or allergies.")
+                raise PolicyError("That dish doesn't suit your diet or allergies." + instead(me, cart))
             check(me.eats(p), dish)
             if not allowed(dish, "nonveg", cart.limits.get("exclude", [])):
                 raise PolicyError(f"{dish['name']} contains something {host} asked to keep out of this order.")  # fmt: skip
@@ -336,6 +464,20 @@ def choose(code, token, choice):
             keep(db, me)
             withdraw(db, uid, number)
         return show(db, row, me)
+
+
+def instead(me, cart):
+    """Another dish on this menu that this friend can have."""
+    avoid = cart.limits.get("exclude", [])
+    fits = [
+        d
+        for d in dishes.values()
+        if d["restaurant_id"] == cart.group.restaurant_id
+        and allowed(d, me.diet, me.allergens)
+        and allowed(d, "nonveg", avoid)
+    ]
+    best = max(fits, key=lambda d: (d["rating"], d["id"]), default=None)
+    return f" Try {best['name']} for ₹{best['price']}?" if best else ""
 
 
 def update(code, token, eats):

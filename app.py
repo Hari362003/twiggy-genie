@@ -3,7 +3,7 @@ import json
 import os
 import time
 from contextlib import asynccontextmanager
-from typing import Annotated
+from typing import Annotated, Literal
 from urllib.parse import urlsplit
 
 from fastapi import Depends, FastAPI, HTTPException, Request
@@ -110,7 +110,7 @@ def eval_config():
     settings = agent.planner.config()
     host = urlsplit(settings[0]).hostname if settings else "rules"
     return {
-        "agent": "v8.1",  # Change this when agent behaviour changes.
+        "agent": "v8.2",  # Change this when agent behaviour changes.
         "provider": os.getenv("LLM_PROVIDER") or host,
         "model": settings[1] if settings else "",
         "compact": os.getenv("LLM_COMPACT") == "1",
@@ -122,6 +122,12 @@ def eval_config():
 def eval_results():
     """The saved evaluation runs, each measured separately. Needs no account."""
     return report.runs()
+
+
+@app.get("/eval-cases")
+def eval_cases():
+    """The 200 development cases with sanitized replays. Needs no account."""
+    return report.cases()
 
 
 @app.get("/healthz")
@@ -223,6 +229,18 @@ def share(me: Me, data: Share):
     return groups.start(me.uid, data.restaurant_id, data.host)
 
 
+class Shared(BaseModel):
+    dish_id: str = Field(max_length=20)
+    on: bool
+
+
+@app.put("/api/group/{number}/shared")
+def share_dish(me: Me, number: int, data: Shared):
+    """Split one of the host's dishes between everyone, or stop splitting it."""
+    groups.share(me.uid, number, data.dish_id, data.on)
+    return {"carts": me.carts()}
+
+
 class Gate(BaseModel):
     open: bool
 
@@ -288,7 +306,21 @@ def memory(me: Me):
     return {
         "people": [{"name": k, **v} for k, v in me.people().items() if k != GUEST],
         "taste": me.taste(),
+        "wishes": me.prefs(),
     }
+
+
+class Wishes(BaseModel):
+    """What the memory panel can change. Leaving one out keeps it."""
+
+    quiet: bool | None = None
+    plain: bool | None = None
+    spice: Literal["", "mild", "spicy"] | None = None
+
+
+@app.put("/api/wishes")
+def wishes(me: Me, data: Wishes):
+    return me.wish(**{k: v or None for k, v in data.model_dump(exclude_unset=True).items()})
 
 
 @app.put("/api/people")

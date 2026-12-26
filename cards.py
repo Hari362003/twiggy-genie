@@ -38,6 +38,7 @@ class Offer(BaseModel):
     name: str = Field(max_length=120)
     quantity: int = Field(1, ge=1, le=99)
     restaurant_id: str = Field("", max_length=20)
+    replace_id: str = Field("", max_length=20)  # The cart line this would take the place of.
 
 
 def show(i):

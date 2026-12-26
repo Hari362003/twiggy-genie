@@ -5,10 +5,11 @@ Everything here is parsed from the user's own message. The model is not involved
 
 import re
 
+import groups
 import nlu
 import rules
 from account import GUEST, ME, Place
-from domain import PolicyError, cities
+from domain import PolicyError, allowed, cities, dishes, in_stock
 from store import MAX_CARTS
 
 FILLER = r"(?:(?:this|that|these|it|it's|its|is|are|was|cart|order|orders|food|one|the|an?|now|please|actually|sorry|no|yes|ok|okay|all|make|i|i'm|am|ordering|buying|want|to|today|tonight|lunch|dinner|breakfast)\s*)*"
@@ -16,6 +17,11 @@ EDIT = r"^(?:please |can you |could you )?(?:make|remove|delete|drop|swap|replac
 DIETS = {"veg": "vegetarian", "jain": "Jain", "eggetarian": "eggetarian", "nonveg": "non-vegetarian"}  # fmt: skip
 # One clause about the user and nothing else: no dish, person or request in it.
 MY_ALLERGY = r"(?:(?:btw|by the way|also|oh|and),? )?(?:i am|i'm|im|i have|i've|i can't|i cannot)(?: (?!want\b|need\b|order|get\b|show|give|find|some|any|for\b|but\b|so\b|then\b)[a-z']+,?)+[.! ]*"
+DIVIDE = re.compile(
+    r"\b(?P<n>one|two|three|four|\d) (?:of (?:them|those|these) )?(?:is|are) for (?P<who>(?:my )?[^\W\d_]+(?: [A-Z][a-z]+)?)[ ,.;]*(?:(?:and|so|please) )*"
+    r"(?:(?:make|change|swap|switch) (?:theirs|his|hers|her|their one|that one|that|it)(?: to| for| into)?(?: an?)? (?P<wish>.+))?$",
+    re.I,
+)
 CLEAR_ALL = r"(?:clear|empty|delete|remove) (?:(?:all|both)(?: of)?(?: my| the)? carts|everything in all carts)"
 
 
@@ -38,11 +44,26 @@ class Setting:
             turn.look = turn.look or nlu.looking(turn.text)
             wanted = nlu.affirmative(turn.text)
             if not wanted:
-                return rules.Reply(text=rules.UNCHANGED + " What would you like?")
+                return self.kept()
             turn.text = wanted[:800]
         elif not nlu.cart_named(turn.text)[0]:
             return None
-        return self.memory() or self.group() or self.place() or await self.cart() or self.people()
+        return self.memory() or self.group() or self.divide() or self.place() or await self.cart() or self.people()
+
+    def kept(self):
+        """ "Don't cancel my order": say what is still there, because nothing was done."""
+        t = nlu.clean(self.turn.text)
+        last = next(iter(self.account.orders()), None)
+        if re.search(r"\bcancel\b", t) and last and last.status not in ("DELIVERED", "CANCELLED"):
+            return rules.Reply(text=f"Okay, your order {last.order_id} is still active.", kind="active")
+        cart = next((c for c in self.account.carts() if c["active"]), None)
+        words = nlu.food_words(t)
+        lines = [i for i in cart["items"] if words and all(w in i["name"].lower() for w in words)] if cart else []
+        if lines:
+            return rules.Reply(text=f"Okay. {lines[0]['quantity']} × {lines[0]['name']} is still in your cart. Nothing changed.", kind="kept")
+        if cart and cart["quantity"]:
+            return rules.Reply(text=f"Okay, I've left your cart as it was: {cart['quantity']} item{'s' * (cart['quantity'] > 1)}, ₹{cart['total']}. Nothing was ordered.", kind="kept")
+        return rules.Reply(text=rules.UNCHANGED + " What would you like?", kind="kept")
 
     # People
 
@@ -72,7 +93,7 @@ class Setting:
     def pending(self):
         """The message may answer "what does Mom eat?". Anything else drops the question."""
         turn = self.turn
-        if not turn.pending or not (said := nlu.answer(turn.text)):
+        if not turn.pending or not turn.pending.names or not (said := nlu.answer(turn.text)):
             return None
         diet, allergens, same = said
         name = turn.pending.names[0]
@@ -218,7 +239,10 @@ class Setting:
             rows = [self.describe("You", me)]
             rows += [self.describe(n, p) for n, p in self.account.people().items()]
             taste = self.account.taste()
-            if taste["orders"]:
+            wishes = self.account.prefs()
+            if wishes.get("spice"):
+                rows.append(f"You like {wishes['spice']} food")
+            if taste["orders"] and not wishes.get("quiet"):
                 rows.append(f"You often order {', '.join(taste['dishes'][:2])}")
             return rules.Reply(text="Here is what I remember.\n" + "\n".join(rows), open="memory")  # fmt: skip
         if re.search(r"^(?:please )?(?:forget|stop remembering|delete)\b.*\b(?:allerg|diet|preference|memory|profile)|^(?:please )?forget ", t):  # fmt: skip
@@ -229,6 +253,40 @@ class Setting:
                 )
 
     # Friends
+
+    def divide(self):
+        """ "One is for my friend, make theirs idli": split a line and check each eater alone."""
+        turn = self.turn
+        m = DIVIDE.search(turn.text.strip().rstrip(".!"))
+        if not m or self.asking:
+            return None
+        known = self.account.people()
+        name = nlu.who(m["who"], known)
+        if not name or name == ME:
+            return None
+        if self.unknown(name):
+            return self.ask([name], turn.text)
+        name = nlu.known_name(name, known)
+        n = nlu.NUMBERS.get(m["n"].lower()) or int(m["n"])
+        cart = next(c for c in self.account.carts() if c["active"])
+        lines = [i for i in cart["items"] if i["quantity"] >= n]
+        if len(lines) != 1:
+            return rules.Reply(text="Which dish is for " + name + "? Your cart is unchanged.")
+        old, eats = lines[0], known[name]
+        wish = nlu.food_words(nlu.clean(m["wish"] or "")) or None
+        options = [
+            d for d in dishes.values()
+            if d["restaurant_id"] == cart["restaurant_id"] and in_stock(d)
+            and (all(w in d["name"].lower() for w in wish) if wish else d["id"] == old["id"])
+            and allowed(d, eats["diet"], eats["allergens"])
+        ]  # fmt: skip
+        if not options:
+            what = " ".join(wish) if wish else old["name"]
+            return rules.Reply(text=f"{cart['restaurant']} has no {what} that suits {name}. Your cart is unchanged. Something else for {name}?")
+        best = min(options, key=lambda d: (len(d["name"]), -d["rating"], d["price"], d["id"]))
+        seat = groups.Seat(name=name, diet=eats["diet"], allergens=eats["allergens"], dish_id=best["id"], quantity=n)
+        r = groups.hand_over(self.account.uid, old["id"], n, seat)
+        return rules.Reply(text=f"Done. Each dish is checked for the person eating it.\n{rules.summary(r)}", result=r)
 
     def group(self):
         """Only opens the panel. The host creates the link with a button."""
@@ -276,9 +334,17 @@ class Setting:
                 if spot
                 else Place(label=label)
             )
+            had = turn.confirmation_id
             p, paused = self.account.move(place)
             turn.confirmation_id = ""
             turn.offers = []
+            rest = "" if re.fullmatch(r"(?:yes|yeah|ok|okay|sure|but|actually|please|instead|no|now|and|then|[ ,.])*", rest, re.I) else rest
+            if had and not rest and self.account.holding():
+                # The address is part of what was approved, so check and ask again.
+                self.notes.append(moved(p, paused))
+                turn.text = "checkout"
+                self.command = lambda talk: talk.command("preview")
+                return None
             self.notes.append(moved(p, paused))
             if not rest:
                 note, self.notes = " ".join(self.notes), []
@@ -383,6 +449,7 @@ class Setting:
         """ "Cancel the order from cart 1" means that order, not simply the latest one."""
         if said == "cancel_order":
             talk = rules.Conversation(self.turn, self.account.eater(), self.call, self.account)  # fmt: skip
+            talk.state = self.state
             found = [o for o in self.account.orders() if o.cart == n]
             latest = found[0].order_id if found else ""
             return await talk.cancel(lambda o: o.order_id == latest)

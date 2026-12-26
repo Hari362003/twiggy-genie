@@ -31,7 +31,8 @@ header a.btn {
   background: var(--rice);
   box-shadow: var(--shadow-card);
 }
-.results > .panel {
+.results > .panel,
+[id^="view-"] > .panel {
   margin-top: var(--space-6);
 }
 .panel h3 {
@@ -189,4 +190,66 @@ header a.btn {
   .panel td:nth-child(3)::after {
     content: " calls";
   }
+}
+
+#views {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  max-width: 720px;
+  margin: 0 0 var(--space-6);
+}
+[hidden] {
+  display: none !important;
+}
+.filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: var(--space-3);
+}
+.case {
+  border-bottom: 1px solid var(--steel-300);
+}
+.case summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-3);
+  padding: 12px 0;
+  cursor: pointer;
+}
+.case summary strong {
+  flex: 1 1 200px;
+  font-weight: 600;
+}
+.replay {
+  margin: 0 0 var(--space-4);
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--steel-100);
+}
+.replay h4 {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-2);
+  font: 600 15px/1.4 var(--font-body);
+}
+.said {
+  width: fit-content;
+  max-width: 100%;
+  margin: var(--space-2) 0;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--rice);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.said.me {
+  margin-left: auto;
+  background: var(--brinjal);
+  color: var(--on-brinjal);
+}
+.replay .trace {
+  margin: 0 0 var(--space-3);
+  color: var(--masala);
+  overflow-wrap: anywhere;
 }

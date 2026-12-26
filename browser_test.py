@@ -139,8 +139,17 @@ def check(browser, w, h):
     # People are listed, and forgotten only on request.
     page.click("#edit")
     expect(page.locator("#people")).to_contain_text("Mom")
+    # Short text only: the choice is saved, and the next answer has no cards.
+    page.check("#plain")
+    page.select_option("#spice", "mild")
     fits("memory")
     page.locator("#modal [data-close]").first.click()
+    page.wait_for_timeout(300)
+    assert saved("memory")["wishes"] == {"plain": True, "spice": "mild"}, saved("memory")
+    shelves = page.locator("#feed > .shelf").count()
+    say("show me dosa")
+    assert page.locator("#feed > .shelf").count() == shelves
+    expect(page.locator("#feed .bubble").last).to_contain_text("₹")
 
     say("take me back to Bengaluru")
     page.reload()  # A past order is offered again.
@@ -212,6 +221,17 @@ def group(browser):
     # Everyone sees it without reloading.
     expect(host.locator("#group")).to_contain_text("2 × " + dish)
     expect(ravi.locator("#others")).to_contain_text("Asha: 2 × " + dish)
+    # The host shares their dish. Everyone's part adds up to the total.
+    host.locator("#items").get_by_label("with everyone").click()
+    expect(host.locator("#items [aria-pressed=true]")).to_be_visible()
+    expect(host.locator("#group")).to_contain_text("Who owes what")
+    expect(ravi.locator("#split")).to_contain_text("split between everyone")
+    cart = host.evaluate("""async () => (await (await fetch("/api/carts", {
+        headers: { Authorization: "Bearer " + sessionStorage.token },
+    })).json()).carts.find((c) => c.group)""")
+    owed = [cart["group"]["you_owe"], *[f["owes"] for f in cart["group"]["friends"]]]
+    assert round(sum(owed), 2) == cart["total"] and min(owed) > 0, (owed, cart["total"])
+    fits(host, "split")
     asha.reload()
     expect(asha.locator("#mine")).to_contain_text("2 × " + dish)
 
@@ -265,10 +285,28 @@ def evaluation(browser):
         for name, title in {"rules": "Rules only", "gemini": "Real Gemini"}.items():
             page.locator("#pick button", has_text=title).click()
             expect(page.locator("#rows tr")).to_have_count(runs[name]["evaluated"])
-        fits = page.evaluate("document.documentElement.scrollWidth<=innerWidth")
-        assert fits, f"evaluation {w}"
-        if SHOTS:
-            page.screenshot(path=Path(SHOTS) / f"evaluation-{w}.png", full_page=True)
+
+        def fits(name):
+            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"), f"{name} {w}"
+            if SHOTS:
+                page.screenshot(path=Path(SHOTS) / f"{name}-{w}.png", full_page=name == "evaluation")
+
+        fits("evaluation")
+        # The 200 development cases have their own view, and their numbers are never merged.
+        with page.expect_response("**/eval-cases") as reply:
+            page.click("#views [value=development]")
+        cases = reply.value.json()
+        now = page.locator("#dev-runs .score strong").first
+        expect(now).to_have_text(f"{cases['summary']['pass']}/{cases['summary']['planned']}")
+        expect(page.locator("#dev-cases .case")).to_have_count(200)
+        expect(page.locator("#view-supplied")).to_be_hidden()
+        page.fill("#dev-find", "TC-071")
+        page.locator("#dev-cases summary").click()
+        expect(page.locator(".replay")).to_have_count(4)
+        fits("development")
+        page.click("#views [value=independent]")
+        expect(page.locator("#view-independent")).to_contain_text("not run")
+        fits("independent")
         assert not errors, errors
         page.close()
     print("Browser passed evaluation")

@@ -15,7 +15,7 @@ import providers
 import quota
 from domain import Result, allowed, restaurants
 from nlu import ABSENT, VOCAB, browsing, question, split_dishes
-from rules import preview
+from rules import exact, preview
 
 TOOLS = {
     "search_restaurants",
@@ -275,9 +275,10 @@ def eligible(i, limits):
 async def run(turn, profile, call, tools, usage, settings, current, prior, home=""):
     usage["model"] = settings[1]
     prefs = profile.model_dump(include={"city", "diet", "allergens", "budget"})
-    messages = [
-        {"role": "system", "content": SYSTEM + "\nProfile " + json.dumps(prefs)}
-    ]
+    system = SYSTEM + "\nProfile " + json.dumps(prefs)
+    if turn.spoken and turn.spoken != turn.text:
+        system += "\nThe user wrote: " + json.dumps(turn.spoken, ensure_ascii=False) + ". Reply in the same language."
+    messages = [{"role": "system", "content": system}]
     for pair in turn.context:
         messages.extend(
             [
@@ -502,6 +503,9 @@ async def run(turn, profile, call, tools, usage, settings, current, prior, home=
                 # Stable sort: dishes inside the default budget come first.
                 items.sort(key=lambda i: i.price * current.quantity > profile.budget)
             if name == "search_restaurants":
+                if args.get("query") and args["query"] == current.query:
+                    close = exact(current.query, items)
+                    items = close or (items if read_only else [])
                 if forced and args.get("query") and result.note:
                     items = []  # Only a restaurant's name matched, not the dish.
                     empty = True

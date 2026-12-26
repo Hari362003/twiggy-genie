@@ -36,11 +36,30 @@ flowchart TD
 | providers.py, gemini_api.py | Translate the internal tool loop to each provider's format. Signed model content is replayed unchanged within a turn. |
 | quota.py | Limits request starts per minute and allows one retry. Live chats give up quickly, evaluations wait. |
 | connection.py | HTTP client, proxy support, connection check and error text without secrets. |
+| answers.py | Questions, complaints, "you choose", lists changed by one wish, and everything the app can't do. |
+| language.py | Finds the language, turns known Hindi and Tamil words into ones the parser knows, fixes one-letter slips in dish names, and holds the reply templates. |
+| mealplan.py | Exact search for one meal that suits several people. |
+| weather.py | Current weather for a served city from Open-Meteo, kept for a short time and optional. |
 | planner.py | Discovers MCP tools, constructs provider requests, validates JSON arguments and feeds observations back to the model. |
 | report.py | Measures each saved evaluation run for the /evaluation page. |
 | app.py | Authentication middleware, HTTP handlers, server lifecycle and event streams. |
 | web/ | DOM rendering, per-tab session, speech controls, order updates and user approval. Text uses textContent. |
+| cases.py, cases_spec.py, cases_voice.py | The 200 development cases and their runner. |
 | verify.py | A temporary server and database for each suite, four at a time. |
+
+## Asking or acting
+
+The backend owns approval. `preview_order` stores a ticket next to the exact cart, price, address and people it describes. `place_order` checks that ticket and marks it used in the same SQLite transaction that writes the order. A changed cart, price or address, a **no**, or a second use makes it worthless, whichever client sends it. The model never sees a ticket and is never offered `place_order`, so nothing it writes can become an approval.
+
+Genie decides between asking and acting in this order, and the first match wins:
+
+1. **A fact about safety is saved or asked about at once.** "I'm allergic to milk" also removes dishes from the cart. If an allergen appears next to a symptom and Genie can't read the sentence, it asks, and checkout stays shut until that is answered.
+2. **Negated instructions and questions change nothing.**
+3. **A yes only answers the thing on screen:** a checkout, one suggestion, or a question Genie just asked, such as cancelling.
+4. **A clear order for a named dish fills the cart.** It can be undone, so no question is needed.
+5. **"You choose" gives one suggestion with its reason.** It goes into the cart after a yes.
+6. **Several good answers give a short list.** "Biryani" for someone who eats meat asks veg or non-veg first.
+7. **Nothing to go on gives one question.** Guests are asked for diet or city only when the answer depends on it.
 
 ## Model execution
 

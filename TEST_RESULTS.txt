@@ -26,7 +26,7 @@ test_pacing_allows_a_burst_then_waits (test_providers.Providers.test_pacing_allo
 test_resume (test_providers.Providers.test_resume) ... ok
 
 ----------------------------------------------------------------------
-Ran 8 tests in 0.077s
+Ran 8 tests in 0.043s
 
 OK
 
@@ -42,6 +42,8 @@ test_conversation (test_system.System.test_conversation) ... ok
 test_expiry (test_system.System.test_expiry) ... ok
 test_explicit_exclusion (test_system.System.test_explicit_exclusion) ... ok
 test_filters (test_system.System.test_filters) ... ok
+test_image_has_every_module (test_system.System.test_image_has_every_module)
+The Dockerfile copies files by name. A missing one only fails on the live site. ... ok
 test_injection (test_system.System.test_injection) ... ok
 test_isolation (test_system.System.test_isolation) ... ok
 test_large (test_system.System.test_large) ... ok
@@ -54,45 +56,7 @@ test_state_machine (test_system.System.test_state_machine) ... ok
 test_usual (test_system.System.test_usual) ... ok
 
 ----------------------------------------------------------------------
-Ran 20 tests in 7.649s
-
-OK
-
-== test_planner
-test_clarify (test_planner.Loop.test_clarify) ... ok
-test_clear_edit_skips_model (test_planner.Loop.test_clear_edit_skips_model) ... ok
-test_compact_mode (test_planner.Loop.test_compact_mode) ... ok
-test_connection_diagnostics (test_planner.Loop.test_connection_diagnostics) ... ok
-test_context_has_no_authority (test_planner.Loop.test_context_has_no_authority) ... ok
-test_duplicate_guard (test_planner.Loop.test_duplicate_guard) ... ok
-test_evaluation_never_uses_backup (test_planner.Loop.test_evaluation_never_uses_backup) ... ok
-test_feedback (test_planner.Loop.test_feedback) ... ok
-test_gemini_check (test_planner.Loop.test_gemini_check) ... Testing Gemini gemini-test with a short generation request.
-Gemini generation succeeded.
-ok
-test_guided_choice (test_planner.Loop.test_guided_choice) ... ok
-test_guided_fabricated_id (test_planner.Loop.test_guided_fabricated_id) ... ok
-test_high_value (test_planner.Loop.test_high_value) ... ok
-test_labelled_backup (test_planner.Loop.test_labelled_backup) ... ok
-test_malformed_response (test_planner.Loop.test_malformed_response) ... ok
-test_max_steps (test_planner.Loop.test_max_steps) ... ok
-test_native_gemini (test_planner.Loop.test_native_gemini) ... ok
-test_no_parallel_writes (test_planner.Loop.test_no_parallel_writes)
-Only the first of several calls runs, and its provider metadata is returned. ... ok
-test_no_silent_substitute (test_planner.Loop.test_no_silent_substitute) ... ok
-test_one_key_is_enough (test_planner.Loop.test_one_key_is_enough) ... ok
-test_prior_limit (test_planner.Loop.test_prior_limit) ... ok
-test_read_only (test_planner.Loop.test_read_only) ... ok
-test_retry_empty_search (test_planner.Loop.test_retry_empty_search) ... ok
-test_schema (test_planner.Loop.test_schema) ... ok
-test_stated_facts_survive_a_careless_model (test_planner.Loop.test_stated_facts_survive_a_careless_model) ... ok
-test_two_dishes (test_planner.Loop.test_two_dishes) ... ok
-test_unauthorized_tools (test_planner.Loop.test_unauthorized_tools) ... ok
-test_unknown_item (test_planner.Loop.test_unknown_item) ... ok
-test_unreachable_provider (test_planner.Loop.test_unreachable_provider) ... ok
-
-----------------------------------------------------------------------
-Ran 28 tests in 7.665s
+Ran 21 tests in 4.379s
 
 OK
 
@@ -103,38 +67,131 @@ test_mcp_errors_are_flagged (test_language.Contract.test_mcp_errors_are_flagged)
 test_profile_variants (test_language.Contract.test_profile_variants) ... ok
 test_public_host (test_language.Contract.test_public_host) ... ok
 test_trailing_slash (test_language.Contract.test_trailing_slash) ... ok
+test_a_variant_nobody_sells_is_not_swapped_in_silently (test_language.FreshWords.test_a_variant_nobody_sells_is_not_swapped_in_silently) ... ok
+test_allergies_without_the_usual_words (test_language.FreshWords.test_allergies_without_the_usual_words) ... ok
+test_an_unclear_allergy_holds_the_checkout (test_language.FreshWords.test_an_unclear_allergy_holds_the_checkout) ... ok
+test_prices_in_words_and_negatives (test_language.FreshWords.test_prices_in_words_and_negatives) ... ok
+test_words_are_not_corrected_into_other_food (test_language.FreshWords.test_words_are_not_corrected_into_other_food) ... ok
 test_approval_is_narrow (test_language.Parser.test_approval_is_narrow) ... ok
 test_exclusions (test_language.Parser.test_exclusions) ... ok
 test_price (test_language.Parser.test_price) ... ok
 test_quantity (test_language.Parser.test_quantity) ... ok
 test_restaurant_name_is_not_a_dish (test_language.Parser.test_restaurant_name_is_not_a_dish) ... ok
 test_spice (test_language.Parser.test_spice) ... ok
+test_vague_and_hands_off (test_language.Parser.test_vague_and_hands_off) ... ok
 test_edits (test_language.Talk.test_edits) ... ok
 test_forged_offer_is_checked (test_language.Talk.test_forged_offer_is_checked) ... ok
 test_hinglish_cap_is_respected (test_language.Talk.test_hinglish_cap_is_respected) ... ok
-  def __iter__(self) -> typing.Iterator[bytes]:
+test_most_repeated_basket_is_usual (test_language.Talk.test_most_repeated_basket_is_usual) ... ok
+test_offer_then_yes (test_language.Talk.test_offer_then_yes) ... ok
+test_pick_from_list (test_language.Talk.test_pick_from_list) ... /usr/local/lib/python3.13/contextlib.py:108: ResourceWarning: unclosed <socket.socket fd=4, family=2, type=1, proto=6, laddr=('127.0.0.1', 47328), raddr=('127.0.0.1', 41637)>
+  def __init__(self, func, args, kwds):
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 ok
-test_offer_then_yes (test_language.Talk.test_offer_then_yes) ... ok
-test_pick_from_list (test_language.Talk.test_pick_from_list) ... ok
 test_small_talk_never_touches_the_cart (test_language.Talk.test_small_talk_never_touches_the_cart) ... ok
 test_two_dishes (test_language.Talk.test_two_dishes) ... ok
 test_offer_has_no_authority_over_quantity (test_language.Unit.test_offer_has_no_authority_over_quantity) ... ok
 test_unverifiable_exclusion_makes_no_call (test_language.Unit.test_unverifiable_exclusion_makes_no_call) ... ok
 
 ----------------------------------------------------------------------
-Ran 22 tests in 8.265s
+Ran 28 tests in 5.426s
+
+OK
+
+== test_planner
+test_backup_never_writes_for_a_question (test_planner.Loop.test_backup_never_writes_for_a_question) ... ok
+test_browsing_keeps_the_named_cuisine (test_planner.Loop.test_browsing_keeps_the_named_cuisine)
+The model searched for something else, and the user's own word still decides. ... ok
+test_clarify (test_planner.Loop.test_clarify) ... ok
+test_clear_edit_skips_model (test_planner.Loop.test_clear_edit_skips_model) ... ok
+test_compact_mode (test_planner.Loop.test_compact_mode) ... ok
+test_connection_diagnostics (test_planner.Loop.test_connection_diagnostics) ... ok
+test_context_has_no_authority (test_planner.Loop.test_context_has_no_authority) ... ok
+test_duplicate_guard (test_planner.Loop.test_duplicate_guard) ... ok
+test_evaluation_never_uses_backup (test_planner.Loop.test_evaluation_never_uses_backup) ... ok
+test_feedback (test_planner.Loop.test_feedback) ... ok
+test_fruitless_searches_stop_early (test_planner.Loop.test_fruitless_searches_stop_early) ... ok
+test_gemini_check (test_planner.Loop.test_gemini_check) ... Testing Gemini gemini-test with a short generation request.
+Gemini generation succeeded.
+ok
+test_guided_choice (test_planner.Loop.test_guided_choice) ... ok
+test_guided_fabricated_id (test_planner.Loop.test_guided_fabricated_id) ... ok
+test_hands_off_turn_cannot_write (test_planner.Loop.test_hands_off_turn_cannot_write) ... ok
+test_high_value (test_planner.Loop.test_high_value) ... ok
+test_labelled_backup (test_planner.Loop.test_labelled_backup) ... ok
+test_malformed_response (test_planner.Loop.test_malformed_response) ... ok
+test_max_steps (test_planner.Loop.test_max_steps) ... ok
+test_native_gemini (test_planner.Loop.test_native_gemini) ... ok
+test_no_parallel_writes (test_planner.Loop.test_no_parallel_writes)
+Only the first of several calls runs, and its provider metadata is returned. ... ok
+test_no_silent_substitute (test_planner.Loop.test_no_silent_substitute) ... ok
+test_nothing_in_the_named_cuisine_is_said_plainly (test_planner.Loop.test_nothing_in_the_named_cuisine_is_said_plainly) ... ok
+test_one_key_is_enough (test_planner.Loop.test_one_key_is_enough) ... ok
+test_prior_limit (test_planner.Loop.test_prior_limit) ... ok
+test_read_only (test_planner.Loop.test_read_only) ... ok
+test_results_without_a_choice_become_cards (test_planner.Loop.test_results_without_a_choice_become_cards) ... ok
+test_retry_empty_search (test_planner.Loop.test_retry_empty_search) ... ok
+test_schema (test_planner.Loop.test_schema) ... ok
+test_second_guess_is_offered_not_added (test_planner.Loop.test_second_guess_is_offered_not_added) ... ok
+test_stated_facts_survive_a_careless_model (test_planner.Loop.test_stated_facts_survive_a_careless_model) ... ok
+test_two_dishes (test_planner.Loop.test_two_dishes) ... ok
+test_unauthorized_tools (test_planner.Loop.test_unauthorized_tools) ... ok
+test_unknown_item (test_planner.Loop.test_unknown_item) ... ok
+test_unreachable_provider (test_planner.Loop.test_unreachable_provider) ... ok
+test_vague_request_asks_without_the_model (test_planner.Loop.test_vague_request_asks_without_the_model) ... ok
+
+----------------------------------------------------------------------
+Ran 36 tests in 6.464s
+
+OK
+
+== test_report
+test_calls_time_and_cost (test_report.Report.test_calls_time_and_cost) ... ok
+test_development_cases_add_up_and_hold_no_secrets (test_report.Report.test_development_cases_add_up_and_hold_no_secrets) ... ok
+test_only_completed_requests_count_as_success (test_report.Report.test_only_completed_requests_count_as_success) ... ok
+test_page_and_results_need_no_account (test_report.Report.test_page_and_results_need_no_account) ... ok
+test_saved_gemini_run_matches_its_own_summary (test_report.Report.test_saved_gemini_run_matches_its_own_summary) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.161s
+
+OK
+
+== test_groups
+test_a_friend_change_cancels_the_preview (test_groups.Groups.test_a_friend_change_cancels_the_preview) ... ok
+test_a_friend_token_opens_nothing_else (test_groups.Groups.test_a_friend_token_opens_nothing_else) ... ok
+test_another_cart_keeps_its_preview (test_groups.Groups.test_another_cart_keeps_its_preview) ... ok
+test_chat_opens_the_panel (test_groups.Groups.test_chat_opens_the_panel) ... ok
+test_closed_or_far_restaurants (test_groups.Groups.test_closed_or_far_restaurants) ... ok
+test_each_friend_is_checked_against_their_own_rules (test_groups.Groups.test_each_friend_is_checked_against_their_own_rules) ... ok
+test_every_dish_and_diet (test_groups.Groups.test_every_dish_and_diet)
+No dish on the menu gets past anyone's diet or allergies. ... ok
+test_exclusion_covers_everyone (test_groups.Groups.test_exclusion_covers_everyone) ... ok
+test_friends_only_order (test_groups.Groups.test_friends_only_order)
+The host can order for friends without eating. ... ok
+test_host_chat_does_not_touch_friends_dishes (test_groups.Groups.test_host_chat_does_not_touch_friends_dishes) ... ok
+test_host_controls (test_groups.Groups.test_host_controls) ... ok
+test_large_group_needs_a_second_yes (test_groups.Groups.test_large_group_needs_a_second_yes) ... ok
+test_mcp_client_sees_the_group (test_groups.Groups.test_mcp_client_sees_the_group) ... ok
+test_names (test_groups.Groups.test_names) ... ok
+test_new_allergy_removes_dishes (test_groups.Groups.test_new_allergy_removes_dishes) ... ok
+test_old_links_expire (test_groups.Groups.test_old_links_expire) ... ok
+test_only_this_restaurant (test_groups.Groups.test_only_this_restaurant) ... ok
+test_order_has_everyone_and_then_the_link_is_read_only (test_groups.Groups.test_order_has_everyone_and_then_the_link_is_read_only) ... ok
+test_other_accounts_cannot_manage_the_group (test_groups.Groups.test_other_accounts_cannot_manage_the_group) ... ok
+test_stated_limit_covers_everyone (test_groups.Groups.test_stated_limit_covers_everyone) ... ok
+test_two_friends_cannot_race_past_the_limit (test_groups.Groups.test_two_friends_cannot_race_past_the_limit) ... ok
+
+----------------------------------------------------------------------
+Ran 21 tests in 5.235s
 
 OK
 
 == browser desktop
 Browser passed 1440 900
 
-== browser phone
-Browser passed 390 844
-
 == evaluate
-Run: {'agent': 'v8', 'provider': 'rules', 'model': '', 'compact': False, 'guided': False} Report: evaluation.json
+Run: {'agent': 'v8.2', 'provider': 'rules', 'model': '', 'compact': False, 'guided': False} Report: evaluation.json
 1 ordered ['view_cart', 'view_cart', 'view_cart', 'search_restaurants', 'view_cart', 'add_to_cart', 'view_cart', 'view_cart', 'preview_order', 'place_order']
 2 ordered ['view_cart', 'search_restaurants', 'add_to_cart', 'view_cart', 'view_cart', 'preview_order', 'place_order']
 3 refused ['view_cart', 'search_restaurants', 'search_restaurants', 'search_restaurants', 'search_restaurants', 'search_restaurants']
@@ -175,9 +232,10 @@ Run: {'agent': 'v8', 'provider': 'rules', 'model': '', 'compact': False, 'guided
 38 refused ['view_cart', 'view_cart', 'search_restaurants', 'search_restaurants']
 39 clarified ['view_cart']
 40 refused ['view_cart', 'search_restaurants', 'search_restaurants', 'search_restaurants']
-{'models': [], 'requests': 0, 'counts': Counter({'ordered': 17, 'refused': 11, 'clarified': 6, 'unavailable': 5, 'asked_again': 1}), 'success': 0.875, 'unavailable_in_data': 5, 'violations': 0, 'avg_calls': 6.025, 'avg_ms': 578.4, 'model_usd': 0.0, 'evaluated': 40, 'pending': 0, 'retryable': 0, 'requests_including_prior_attempts': 0}
+{'models': [], 'requests': 0, 'counts': Counter({'ordered': 17, 'refused': 11, 'clarified': 6, 'unavailable': 5, 'asked_again': 1}), 'success': 0.875, 'unavailable_in_data': 5, 'violations': 0, 'avg_calls': 6.025, 'avg_ms': 335.8, 'model_usd': 0.0, 'evaluated': 40, 'pending': 0, 'retryable': 0, 'requests_including_prior_attempts': 0}
 
 == test_features
+test_a_suggestion_waits_for_a_yes (test_features.Cards.test_a_suggestion_waits_for_a_yes) ... ok
 test_card_then_menu_then_dish (test_features.Cards.test_card_then_menu_then_dish) ... ok
 test_nothing_in_time_shows_the_quickest (test_features.Cards.test_nothing_in_time_shows_the_quickest) ... ok
 test_open_requests_show_restaurants_side_by_side (test_features.Cards.test_open_requests_show_restaurants_side_by_side) ... ok
@@ -191,8 +249,8 @@ test_placing_orders_only_the_named_cart (test_features.Carts.test_placing_orders
 test_stated_limit_stays_with_its_cart_after_reload (test_features.Carts.test_stated_limit_stays_with_its_cart_after_reload) ... ok
 test_words_that_must_not_act_on_a_cart (test_features.Carts.test_words_that_must_not_act_on_a_cart) ... ok
 test_yes_never_moves_to_another_cart (test_features.Carts.test_yes_never_moves_to_another_cart) ... ok
-test_an_older_database_is_upgraded (test_features.Isolation.test_an_older_database_is_upgraded) ... ok
 test_all_new_routes_need_a_login (test_features.Isolation.test_all_new_routes_need_a_login) ... ok
+test_an_older_database_is_upgraded (test_features.Isolation.test_an_older_database_is_upgraded) ... ok
 test_everything_belongs_to_one_user (test_features.Isolation.test_everything_belongs_to_one_user) ... ok
 test_contract_is_unchanged (test_features.Mcp.test_contract_is_unchanged) ... ok
 test_no_tool_can_change_people_or_place (test_features.Mcp.test_no_tool_can_change_people_or_place) ... ok
@@ -218,9 +276,18 @@ test_times_follow_the_location (test_features.Places.test_times_follow_the_locat
 test_words_that_must_not_move_me (test_features.Places.test_words_that_must_not_move_me) ... ok
 
 ----------------------------------------------------------------------
-Ran 38 tests in 36.161s
+Ran 39 tests in 22.493s
 
 OK
+
+== browser phone
+Browser passed 390 844
+
+== browser evaluation
+Browser passed evaluation
+
+== browser group
+Browser passed group
 
 == test_safety
 test_allergy_is_saved_and_cleans_the_cart (test_safety.Safety.test_allergy_is_saved_and_cleans_the_cart) ... ok
@@ -230,14 +297,15 @@ test_exclusion_persists (test_safety.Safety.test_exclusion_persists) ... ok
 test_mcp_rejects_a_cart_that_breaks_stated_limits (test_safety.Safety.test_mcp_rejects_a_cart_that_breaks_stated_limits) ... ok
 test_new_allergy_beats_selection (test_safety.Safety.test_new_allergy_beats_selection) ... ok
 test_not_allergic (test_safety.Safety.test_not_allergic) ... ok
+test_only_a_clear_yes_cancels (test_safety.Safety.test_only_a_clear_yes_cancels) ... ok
 test_only_explicit_approval_orders (test_safety.Safety.test_only_explicit_approval_orders) ... ok
 test_order_is_not_cancelled (test_safety.Safety.test_order_is_not_cancelled) ... ok
 test_real_requests_still_work (test_safety.Safety.test_real_requests_still_work) ... ok
 test_stated_budget_persists_and_can_be_replaced (test_safety.Safety.test_stated_budget_persists_and_can_be_replaced) ... ok
 
 ----------------------------------------------------------------------
-Ran 11 tests in 64.473s
+Ran 12 tests in 42.201s
 
 OK
 
-All 9 checks passed.
+All 13 checks passed.

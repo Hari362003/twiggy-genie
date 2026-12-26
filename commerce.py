@@ -24,11 +24,22 @@ from domain import (
     restaurants,
     search,
 )
-from store import MAX_CARTS, Cart, carts, eater, transaction, user
+from store import (
+    MAX_CARTS,
+    Cart,
+    carts,
+    digest,
+    eater,
+    recall,
+    retain,
+    transaction,
+    user,
+)
 
 STEPS = ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"]
 STEP_SECONDS = max(1, int(os.getenv("STEP_SECONDS", "30")))
 HIGH_VALUE = 2000
+TICKET_SECONDS = 300
 STRICT_BUDGET = os.getenv("STRICT_BUDGET", "0") == "1"
 
 
@@ -77,6 +88,51 @@ def write(db, uid, cart):
         "lines=excluded.lines,people=excluded.people,limits=excluded.limits",
         (uid, cart.number, *map(json.dumps, (cart.lines, cart.people, cart.limits))),
     )
+
+
+def basis(result):
+    """What an approval covers. If any of it changes, the approval no longer counts."""
+    lines = [[i.id, i.quantity, i.price, i.who or ""] for i in result.items]
+    return json.dumps([sorted(lines), result.address, result.cart])
+
+
+def keep_ticket(db, uid, ticket, result):
+    db.execute("DELETE FROM tickets WHERE uid=? AND expires<?", (uid, time.time() - 86400))
+    db.execute(
+        "INSERT INTO tickets VALUES(?,?,?,?,?,'open',NULL)",
+        (digest(ticket), uid, basis(result), result.total, result.expires_at),
+    )
+
+
+def spend(db, ticket, state, order_id=None):
+    db.execute(
+        "UPDATE tickets SET state=?,order_id=? WHERE hash=?",
+        (state, order_id, digest(ticket)),
+    )
+
+
+def refusal(db, uid, ticket):
+    """Why a confirmation is not accepted. Another account's ticket looks like an unknown one."""
+    if not ticket:
+        return "Nothing was ordered. Review the cart first: call preview_order."
+    row = db.execute(
+        "SELECT * FROM tickets WHERE hash=? AND uid=?", (digest(ticket), uid)
+    ).fetchone()
+    if not row:
+        return "This checkout is unavailable. Nothing was ordered. Preview the cart first."
+    if row["state"] == "used":
+        return f"That confirmation was already used for order {row['order_id']}. Nothing new was ordered."
+    if row["state"] == "counted":
+        return f"That yes was already counted once. ₹{row['total']} still needs a second, separate yes. Nothing was ordered."
+    if time.time() >= row["expires"]:
+        return "That preview expired. Nothing was ordered. Preview again and check the total."
+    return "The cart or the delivery details changed after that preview. Nothing was ordered. Preview again and check the total."
+
+
+def withdraw(uid):
+    """The user said no. A delayed yes for the same preview must not count."""
+    with transaction(True) as db:
+        revoke(db, uid)
 
 
 def revoke(db, uid):
@@ -265,7 +321,9 @@ def preview_order(uid: int, cart: CartNumber = 0) -> Result:
         if issue := broken(basket.limits, result.items, result.total):
             raise PolicyError(issue)
         result.confirmation_id = secrets.token_urlsafe(24)
-        result.expires_at = time.time() + 300
+        result.expires_at = time.time() + TICKET_SECONDS
+        result.delivery_note = recall(db, uid)[0].get("note", "")
+        keep_ticket(db, uid, result.confirmation_id, result)
         db.execute(
             "UPDATE users SET ticket=?,ticket_cart=?,active=?,expires=?,extra=0 WHERE id=?",
             (
@@ -291,21 +349,32 @@ def place_order(
             or confirmation_id != u["ticket"]
             or time.time() >= u["expires"]
         ):
-            raise PolicyError("Invalid or expired confirmation. Preview again.")
+            raise PolicyError(refusal(db, uid, confirmation_id))
         _, p, basket = user(db, uid, u["ticket_cart"])
         if not basket.count:
-            raise PolicyError("Invalid or expired confirmation. Preview again.")
+            raise PolicyError("Your cart is empty. Nothing was ordered.")
         result = snapshot(p, basket)
         if issue := broken(basket.limits, result.items, result.total):
             raise PolicyError(issue)
+        shown = db.execute(
+            "SELECT basis,total FROM tickets WHERE hash=?", (digest(confirmation_id),)
+        ).fetchone()
+        if not shown or shown["basis"] != basis(result):
+            was = f"from ₹{shown['total']} to ₹{result.total}" if shown else ""
+            changed = "total changed " + was if was and shown["total"] != result.total else "order changed"  # fmt: skip
+            raise PolicyError(
+                f"The {changed.strip()} after that preview. Nothing was ordered. Preview again and ask for a new yes."
+            )
         if result.needs_extra_confirmation and not u["extra"]:
             # Consume the first approval. Its retry cannot stand in for a second yes.
             result.confirmation_id = secrets.token_urlsafe(24)
+            spend(db, confirmation_id, "counted")
+            result.expires_at = u["expires"]
+            keep_ticket(db, uid, result.confirmation_id, result)
             db.execute(
                 "UPDATE users SET extra=1, ticket=? WHERE id=?",
                 (result.confirmation_id, uid),
             )
-            result.expires_at = u["expires"]
             result.ok = False
             result.error = (
                 f"NOT PLACED. ₹{result.total} is "
@@ -313,6 +382,7 @@ def place_order(
                 + ". Ask the user to confirm again, then call place_order with the new confirmation_id."
             )
             return result
+        prefs = recall(db, uid)[0]
         order = Order(
             order_id=secrets.token_hex(8),
             status="PLACED",
@@ -323,17 +393,28 @@ def place_order(
             cart=basket.number,
             people=basket.people,
             payment_method=payment_method,
+            delivery_note=prefs.pop("note", ""),
+            placed_at=time.time(),
         )
         db.execute(
             "INSERT INTO orders(id,uid,placed,payload) VALUES(?,?,?,?)",
-            (order.order_id, uid, time.time(), order.model_dump_json()),
+            (order.order_id, uid, order.placed_at, order.model_dump_json()),
         )
+        spend(db, confirmation_id, "used", order.order_id)
+        retain(db, uid, prefs=prefs)  # A delivery note belongs to one order.
         save(db, uid, Cart(basket.number))
         finish(db, uid, basket.number, "placed", order.order_id)
         waiting = [c for c in summaries(db, uid) if c.quantity and not c.problem]
         if waiting:
             activate(db, uid, waiting[0].number)
         return Result(order=order, carts=waiting)
+
+
+def revive(row):
+    """A stored order with its current status."""
+    order = Order.model_validate_json(row["payload"])
+    order.status, order.placed_at = status(row), row["placed"]
+    return order
 
 
 def orders(uid, limit=20):
@@ -345,9 +426,7 @@ def orders(uid, limit=20):
         ).fetchall()
     found = []
     for row in rows:
-        order = Order.model_validate_json(row["payload"])
-        order.status = status(row)
-        found.append(order)
+        found.append(revive(row))
     return found
 
 
@@ -355,9 +434,7 @@ def order_in(db, uid, order_id):
     row = db.execute(
         "SELECT * FROM orders WHERE uid=? AND id=?", (uid, order_id)
     ).fetchone()
-    order = Order.model_validate_json(row["payload"])
-    order.status = status(row)
-    return order
+    return revive(row)
 
 
 def lookup(uid, order_id="", cancel=False):
@@ -368,11 +445,11 @@ def lookup(uid, order_id="", cancel=False):
         ).fetchone()
         if not row:
             raise PolicyError("Order not found.")
-        order = Order.model_validate_json(row["payload"])
-        order.status = status(row)
+        order = revive(row)
         if cancel:
             if not order_id or order.status not in STEPS[:2]:
-                raise PolicyError("Cannot cancel this order.")
+                state = order.status.replace("_", " ").lower()
+                raise PolicyError(f"Cannot cancel this order. It is {state}.")
             db.execute(
                 "UPDATE orders SET cancelled=1 WHERE uid=? AND id=?", (uid, order_id)
             )

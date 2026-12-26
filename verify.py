@@ -1,4 +1,7 @@
-"""Runs every check. Each one gets its own server and database, so they can run together."""
+"""Runs every check. Each one gets its own server and database, so they can run together.
+
+python verify.py [--browser] [name ...]   Names such as safety or phone run only those checks.
+"""
 
 import os
 import socket
@@ -18,6 +21,9 @@ if "--browser" in sys.argv:
     JOBS["browser group"] = ["browser_test.py", "group"]
     JOBS["browser evaluation"] = ["browser_test.py", "evaluation"]
 
+if picked := [a for a in sys.argv[1:] if not a.startswith("-")]:
+    JOBS = {k: v for k, v in JOBS.items() if any(p in k for p in picked)}
+
 
 def clean():
     """The checks never use a real model, whatever this machine has configured."""
@@ -28,7 +34,7 @@ def clean():
         and not k.endswith("_API_KEY")
         and k != "EVAL_REPORT"
     }
-    return env | {"LLM_RPM": "0", "EVAL_ENABLED": "1", "PYTHONDONTWRITEBYTECODE": "1"}
+    return env | {"LLM_RPM": "0", "EVAL_ENABLED": "1", "PYTHONDONTWRITEBYTECODE": "1", "WEATHER": "0"}
 
 
 def run(job):

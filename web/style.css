@@ -398,6 +398,19 @@ dialog.sheet {
     margin-bottom: var(--space-4);
   }
 }
+#hush {
+  align-self: flex-start;
+}
+#mic[aria-pressed="true"] {
+  background: var(--turmeric);
+}
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
 #hero p,
 .note {
   text-wrap: balance;

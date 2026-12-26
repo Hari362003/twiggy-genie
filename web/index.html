@@ -36,7 +36,8 @@
           </div>
           <div id="near" hidden></div>
         </div>
-        <div id="activity"></div>
+        <div id="activity" role="status"></div>
+        <button type="button" class="btn" id="hush" hidden>Stop reading aloud</button>
         <form id="compose" class="composer">
           <input
             id="text"
@@ -171,6 +172,15 @@
         <p id="warning" class="error" role="alert"></p>
         <button class="btn primary" id="save">Save preferences</button>
       </form>
+      <div class="split">
+        <h3>How Genie replies</h3>
+        <fieldset id="wishes" class="checks">
+          <legend class="unseen">Reply settings</legend>
+          <label class="check"><input type="checkbox" id="use-history" />Use my past orders for suggestions</label>
+          <label class="check"><input type="checkbox" id="plain" />Short text only, no restaurant cards</label>
+        </fieldset>
+        <label class="field">Spice<select id="spice"><option value="">No preference</option><option value="mild">Mild</option><option value="spicy">Spicy</option></select></label>
+      </div>
       <div class="split">
         <h3>People you order for</h3>
         <p class="facts">

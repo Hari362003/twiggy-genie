@@ -5,6 +5,8 @@ so a model cannot loosen a diet or switch to a person with fewer allergies.
 """
 
 import json
+import re
+import time
 from collections import Counter
 from typing import Literal
 
@@ -20,6 +22,8 @@ from store import Cart, transaction
 ME = "me"
 GUEST = "Guest"  # Someone unnamed. Asked about every time, never remembered.
 MAX_PEOPLE = 20
+REMEMBER = 2 * 3600  # How long the thread of a conversation lasts.
+STALE_DAYS = 60  # Older orders are not brought up unless the user asks.
 
 
 class Person(BaseModel):
@@ -107,6 +111,42 @@ class Account:
             p = store.profile(db, self.uid)
             p.allergens = sorted({*p.allergens, *found})
             return self._store_profile(db, p)
+
+    # What was said, as opposed to who someone is
+
+    def prefs(self):
+        """Wishes the user stated: quiet, plain, spice, lang and orders that were not theirs."""
+        with transaction() as db:
+            return store.recall(db, self.uid)[0]
+
+    def wish(self, **changes):
+        """Change stated wishes. None removes one."""
+        with transaction(True) as db:
+            prefs = {**store.recall(db, self.uid)[0], **changes}
+            prefs = {k: v for k, v in prefs.items() if v not in (None, "", [], False)}
+            store.retain(db, self.uid, prefs=prefs)
+            return prefs
+
+    def state(self):
+        """What the last few turns were about. It grants nothing: tools check every write."""
+        with transaction() as db:
+            state = store.recall(db, self.uid)[1]
+        if time.time() - state.get("at", 0) > REMEMBER:
+            return {}
+        return state
+
+    def keep_state(self, state):
+        with transaction(True) as db:
+            store.retain(db, self.uid, state={**state, "at": time.time()})
+
+    def settle_guess(self, **known):
+        """A guest answered something that was only a default until now."""
+        p = self.profile()
+        left = [k for k in p.unsure if k not in known]
+        return self.save_profile(p.model_copy(update={**known, "unsure": left}))
+
+    def withdraw(self):
+        commerce.withdraw(self.uid)
 
     def save_person(self, name, diet=None, allergens=(), replace=False):
         """Remember someone. Facts from chat add up; the memory panel replaces them."""
@@ -269,7 +309,8 @@ class Account:
             spot = saved
         else:
             spot = locate(place, p.city)
-        p = Profile.model_validate({**p.model_dump(), **spot, "label": None})
+        unsure = [k for k in p.unsure if k != "city"]
+        p = Profile.model_validate({**p.model_dump(), **spot, "unsure": unsure})
         with transaction(True) as db:
             if place.label and not saved:
                 count = db.execute(
@@ -299,10 +340,11 @@ class Account:
 
     def _eaten(self, names):
         """Past orders for these people. What friends added to a group order is not theirs."""
+        other = self.prefs().get("not_mine", [])
         past = [
             o
             for o in commerce.orders(self.uid)
-            if o.status != "CANCELLED" and o.people == names
+            if o.status != "CANCELLED" and o.people == names and o.order_id not in other
         ]
         for o in past:
             o.items = [i for i in o.items if not i.who]
@@ -311,9 +353,33 @@ class Account:
     def usual(self, names=()):
         """The basket these people repeat most in the last 20 orders. Ties go to the newest."""
         names = self._names(names)
-        baskets = [o.items for o in self._eaten(names)]
+        past = self._eaten(names)
+        # Finished orders decide. One still on its way counts only when there is nothing else.
+        past = [o for o in past if o.status == "DELIVERED"] or past
+        baskets = [o.items for o in past]
         keys = [tuple(sorted((i.id, i.quantity) for i in b)) for b in baskets]
         return baskets[keys.index(max(keys, key=keys.count))] if keys else []
+
+    def history(self, limit=15):
+        """Patterns in this user's own completed orders, newest first. Nothing is guessed."""
+        past = [o for o in self._eaten([]) if o.status == "DELIVERED"][:limit]
+        food, spots, kinds = Counter(), Counter(), Counter()
+        for o in past:
+            food.update({plain(i.name) for i in o.items})
+            spots[o.items[0].restaurant] += 1
+            kinds[o.items[0].cuisine] += 1
+        days = [int((time.time() - o.placed_at) // 86400) for o in past]
+        recent = past[:5]
+        return {
+            "orders": past,
+            "days": days,
+            "dishes": food,
+            "restaurants": spots,
+            "cuisines": kinds,
+            "fresh": bool(past) and days[0] <= STALE_DAYS,
+            "veg_lately": len(recent) == 5
+            and all(i.veg_type == "veg" for o in recent for i in o.items),
+        }
 
     def taste(self, names=()):
         """Leanings learned from finished orders. Recent orders count more.
@@ -339,6 +405,11 @@ class Account:
             "dishes": [k for k, _ in food.most_common(3)],
             "spice": round(spice / weight, 1) if weight else None,
         }
+
+
+def plain(name):
+    """A dish name without its size, so "Masala Dosa (Large)" counts as masala dosa."""
+    return re.sub(r"\s*\([^)]*\)", "", name).strip()
 
 
 def locate(place, near=""):

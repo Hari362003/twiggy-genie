@@ -9,7 +9,8 @@ const DIETS = {
 const ALLERGENS = ["peanut", "tree_nut", "dairy", "gluten", "soy", "egg", "shellfish"];
 const KINDS = { veg: "Veg", egg: "Egg", nonveg: "Non-veg" };
 const STAGES = ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"];
-const rupees = (n) => "₹" + n.toLocaleString("en-IN");
+const rupees = (n) =>
+  "₹" + n.toLocaleString("en-IN", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2 });
 const words = (s) => s.replaceAll("_", " ");
 const sentence = (s) => words(s)[0].toUpperCase() + words(s).slice(1).toLowerCase();
 function node(parent, tag, value = "", cls = "") {

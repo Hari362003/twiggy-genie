@@ -41,8 +41,13 @@ def init():
   CREATE TABLE IF NOT EXISTS groups(code TEXT PRIMARY KEY,uid INTEGER REFERENCES users,number INTEGER,restaurant_id TEXT NOT NULL,host TEXT NOT NULL,expires REAL,state TEXT NOT NULL,order_id TEXT);
   CREATE UNIQUE INDEX IF NOT EXISTS sharing ON groups(uid,number) WHERE state IN ('open','closed');
   CREATE TABLE IF NOT EXISTS friends(id INTEGER PRIMARY KEY AUTOINCREMENT,code TEXT REFERENCES groups,hash TEXT UNIQUE,name TEXT COLLATE NOCASE,diet TEXT NOT NULL,allergens TEXT NOT NULL,lines TEXT NOT NULL,UNIQUE(code,name));
+  CREATE TABLE IF NOT EXISTS memory(uid INTEGER PRIMARY KEY REFERENCES users,prefs TEXT NOT NULL DEFAULT '{}',state TEXT NOT NULL DEFAULT '{}');
+  CREATE TABLE IF NOT EXISTS tickets(hash TEXT PRIMARY KEY,uid INTEGER REFERENCES users,basis TEXT NOT NULL,total INTEGER NOT NULL,expires REAL NOT NULL,state TEXT NOT NULL,order_id TEXT);
   CREATE TABLE IF NOT EXISTS places(uid INTEGER REFERENCES users,label TEXT COLLATE NOCASE,city TEXT NOT NULL,address TEXT NOT NULL,lat REAL,lng REAL,PRIMARY KEY(uid,label));
   """)
+        columns = {r["name"] for r in db.execute("PRAGMA table_info(groups)")}
+        if "shared" not in columns:
+            db.execute("ALTER TABLE groups ADD COLUMN shared TEXT NOT NULL DEFAULT '[]'")
         # An older database kept a single cart on the user row.
         columns = {r["name"] for r in db.execute("PRAGMA table_info(users)")}
         if "active" not in columns:
@@ -126,6 +131,7 @@ class Group:
     expires: float
     state: str  # open or closed while the cart is waiting, then placed or ended.
     friends: list[Friend] = field(default_factory=list)
+    shared: list[str] = field(default_factory=list)  # The host's dishes that everyone splits.
 
     @property
     def open(self):
@@ -160,6 +166,23 @@ class Cart:
         return bool(self.lines or self.group)
 
 
+def recall(db, uid):
+    """(preferences the user stated, short-lived conversation state) for one user."""
+    row = db.execute("SELECT prefs,state FROM memory WHERE uid=?", (uid,)).fetchone()
+    return (json.loads(row["prefs"]), json.loads(row["state"])) if row else ({}, {})
+
+
+def retain(db, uid, **parts):
+    """Store prefs or state. The other one is left as it was."""
+    db.execute("INSERT OR IGNORE INTO memory(uid) VALUES(?)", (uid,))
+    for column in ("prefs", "state"):
+        if column in parts:
+            db.execute(
+                f"UPDATE memory SET {column}=? WHERE uid=?",
+                (json.dumps(parts[column]), uid),
+            )
+
+
 def profile(db, uid):
     row = db.execute("SELECT profile FROM users WHERE id=?", (uid,)).fetchone()
     return Profile.model_validate_json(row["profile"])
@@ -187,6 +210,7 @@ def group(db, row):
     return Group(
         *(row[k] for k in ("code", "restaurant_id", "host", "expires", "state")),
         friends(db, row["code"]),
+        json.loads(row["shared"]),
     )
 
 

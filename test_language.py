@@ -284,6 +284,73 @@ class Contract(unittest.TestCase):
             self.assertEqual(codes, [400] * 10 + [429])
 
 
+class FreshWords(unittest.TestCase):
+    """Found by trying new wordings on the finished upgrade. Each of these was once misread."""
+
+    def test_allergies_without_the_usual_words(self):
+        for text, want in {
+            "btw dairy makes me sick, i am allergic": ["dairy"],
+            "Peanuts give me hives": ["peanut"],
+            "I react badly to soy": ["soy"],
+            "my allergies are peanut and soy": ["peanut", "soy"],
+            "I have a peanut and dairy allergy": ["dairy", "peanut"],
+            "dairy - i'm allergic to it": ["dairy"],
+            "gluten is a no go for me medically": ["gluten"],
+            "my throat closes up when i eat wheat": ["gluten"],
+            "i have celiac disease": ["gluten"],
+            "I'm not allergic to peanuts but milk makes me sick": ["dairy"],
+            "I have no allergy to peanuts": [],
+            "allergies: none": [],
+            "spicy food makes me sick": [],
+        }.items():
+            with self.subTest(text):
+                self.assertEqual(nlu.allergies(nlu.plainly(text))[0], want)
+
+    def test_prices_in_words_and_negatives(self):
+        for text, want in {
+            "nothing above 200 please, need a biryani": ("biryani", 1, 200),
+            "my budget is two hundred and fifty rupees, get me a thali": ("thali", 1, 250),
+            "don't go over 300, dosa": ("dosa", 1, 300),
+            "three dosas under a hundred and fifty each": ("dosa", 3, 447),
+            "twenty five idlis": ("idli", 25, 100000),
+            "two dosas": ("dosa", 2, 100000),
+        }.items():
+            with self.subTest(text):
+                p = nlu.extract(text)
+                self.assertEqual((p.query, p.quantity, p.max_price), want)
+
+    def test_an_unclear_allergy_holds_the_checkout(self):
+        with closing(client(city="Bengaluru", diet="veg", budget=2000)) as c:
+            state = {"offers": [], "pending": None}
+
+            def say(text):
+                e, trace = turn(c, text, "", "", state["offers"], pending=state["pending"])
+                state.update(offers=e["offers"], pending=e["pending"])
+                return e, trace
+
+            say("add dabeli")
+            e, _ = say("wheat puts me in hospital")
+            self.assertIn("Is wheat an allergy", e["message"])
+            for words in ("checkout", "checkout cart 1"):
+                e, trace = say(words)
+                self.assertNotIn("preview_order", trace)
+            say("yes")
+            self.assertEqual(c.get("/api/profile").json()["allergens"], ["gluten"])
+            self.assertFalse(tool(c, "view_cart")["items"])
+
+    def test_a_variant_nobody_sells_is_not_swapped_in_silently(self):
+        with closing(client(city="Bengaluru", diet="veg", budget=2000)) as c:
+            e, trace = turn(c, "get me a plain dosa")
+            self.assertNotIn("add_to_cart", trace)
+            self.assertIn("plain dosa", e["message"])
+
+    def test_words_are_not_corrected_into_other_food(self):
+        import language
+
+        for text in ("don't ring the bell", "please plan ahead", "take that"):
+            self.assertEqual(language.english(text), text)
+
+
 class Unit(unittest.IsolatedAsyncioTestCase):
     async def test_offer_has_no_authority_over_quantity(self):
         with self.assertRaises(ValueError):

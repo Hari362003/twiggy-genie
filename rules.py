@@ -1,13 +1,23 @@
 """Deterministic conversation controller. Every action goes through the injected MCP caller."""
 
 import re
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
 import cards as deck
 import nlu
 from cards import Offer
-from domain import NO_CAP, Diet, Payment, broken, dishes
+from domain import (
+    NO_CAP,
+    Diet,
+    Payment,
+    blockers,
+    broken,
+    dishes,
+    in_stock,
+    restaurants,
+)
 from nlu import Plan, extract
 
 
@@ -15,6 +25,9 @@ class Limits(BaseModel):
     """What the user stated for this basket. It is stored with the cart and can only restrict."""
 
     max_price: int = Field(100000, ge=0)
+    strict: bool = False
+    max_spice: int = Field(5, ge=0, le=5)
+    firm: bool = False  # Stated for the whole conversation, not for one dish.
     max_eta: int = Field(10000, ge=0)
     exclude: list[str] = Field([], max_length=20)
     avoid: list[str] = Field([], max_length=20)
@@ -22,9 +35,10 @@ class Limits(BaseModel):
 
 
 class Pending(BaseModel):
-    """A request waiting for one answer: what does this person eat?"""
+    """A request waiting for one answer: what does this person eat, or a fact about the user."""
 
-    names: list[str] = Field(min_length=1, max_length=5)
+    names: list[str] = Field([], max_length=5)
+    slot: Literal["", "diet", "city", "diners"] = ""
     text: str = Field("", max_length=800)
 
 
@@ -40,6 +54,8 @@ class Reply(BaseModel):
     notice: str = ""  # A reminder of something remembered.
     pending: Pending | None = None
     payment: Payment | None = None
+    kind: str = ""  # What sort of reply this is, so it can be said in another language.
+    facts: dict = {}
 
 
 UNVERIFIABLE = "I cannot verify a {}-free dish from the menu data, so I won't guess. Please check with the restaurant."
@@ -49,11 +65,29 @@ WHICH = "Which dish should I change?"
 UNCLEAR = "Which dish or cuisine would you like?"
 STARTERS = ["Surprise me", "Show me what's open", "My usual"]
 NOTHING = "Your cart is empty. Which dish would you like?"
+# "I want lasagna": a request for one thing that no menu here has.
+UNKNOWN = re.compile(r"(?:please )?(?:i want|i'd like|get me|order|find|show me|i need)(?: some| a| an)? ((?!some|any|food|good|nice|it\b|this|that|help|my|the|more|less|to\b)[a-z]{4,}(?: [a-z]{3,})?)(?: please)?$")
 EDITS = re.compile(r"(?:make (?:it|that)|remove|swap|replace)\b")
 ORDINALS = {"first": 0, "1st": 0, "pehla": 0, "second": 1, "2nd": 1, "dusra": 1, "third": 2, "3rd": 2, "fourth": 3, "4th": 3, "fifth": 4, "5th": 4}  # fmt: skip
 
 
+KIND = {"veg": "vegetarian", "egg": "contains egg", "nonveg": "non-vegetarian"}
+DIETS = {"veg": "vegetarian", "jain": "Jain", "eggetarian": "eggetarian", "nonveg": "non-vegetarian"}  # fmt: skip
+TOP = 3  # Dishes in one list. "Show me another" brings the next ones.
 PAY = {"cod": "Cash on delivery", "upi": "UPI", "card": "Card"}
+
+
+class Rejected(Exception):
+    """A tool refused. The message is safe to show."""
+
+
+def bits(items):
+    return ", ".join(f"{i.quantity} × {i.name}" for i in items)
+
+
+def cap_words(plan):
+    """A price limit the way the user put it: "under ₹300" or "₹300"."""
+    return f"under ₹{plan.max_price + 1}" if plan.strict else f"₹{plan.max_price}"
 
 
 def names(people):
@@ -111,12 +145,38 @@ def about(items):
 def merge(plan, prior):
     """Limits stated for this basket keep applying to later turns."""
     if prior:
+        if prior.max_price < plan.max_price:
+            plan.strict = prior.strict
         plan.max_price = min(plan.max_price, prior.max_price)
         plan.max_eta = min(plan.max_eta, prior.max_eta)
         plan.exclude = sorted({*plan.exclude, *prior.exclude})
         plan.avoid = sorted({*plan.avoid, *prior.avoid} - set(plan.query.split()))
         plan.diet = plan.diet or prior.diet
+        if not plan.min_spice:
+            plan.max_spice = min(plan.max_spice, prior.max_spice)
     return plan
+
+
+def base(name):
+    """A dish name without its size."""
+    return re.sub(r"\s*\([^)]*\)", "", name).strip().lower()
+
+
+ALIKE = {"pani puri": "golgappa", "icecream": "ice cream"}
+MENU_NAMES = {base(d["name"]) for d in dishes.values()}
+
+
+def exact(query, items):
+    """Only the dish that was named, when the menus have a dish by exactly that name.
+
+    "Masala dosa" is its own dish, so Mysore masala dosa is a different one. "Chicken biryani"
+    is nobody's exact name, so every chicken biryani counts.
+    """
+    words = [w for w in query.split() if w not in nlu.SIZES]
+    known = next((n for n in MENU_NAMES if sorted(n.split()) == sorted(words)), None)
+    if len(words) < 2 or not known:
+        return items
+    return [i for i in items if base(i.name) == known]
 
 
 class Conversation:
@@ -128,6 +188,8 @@ class Conversation:
         self.now = extract(turn.text)
         self.raw = call
         self.left_out = {}
+        self.state = {}  # What the last turns were about. agent.py loads and saves it.
+        self.wrote = False
         stored = account.limits()
         self.prior = None
         if stored:
@@ -155,7 +217,14 @@ class Conversation:
             args["exclude"] = self.limits.exclude
             if self.limits.max_price < NO_CAP:
                 args["max_total"] = self.limits.max_price
-        return await self.raw(name, **args)
+        result = await self.raw(name, **args)
+        self.wrote = self.wrote or name == "add_to_cart"
+        return result
+
+    def trace(self, name, summary):
+        """Show a step that is not an MCP tool in the same trace."""
+        if note := getattr(self.raw, "note", None):
+            note(name, summary)
 
     async def put(self, dish_id, restaurant_id, quantity):
         """Add a dish to the cart it belongs in. Another restaurant means another cart."""
@@ -185,7 +254,9 @@ class Conversation:
         for k, n in r.left_out.items():
             self.left_out[k] = max(n, self.left_out.get(k, 0))
         if r.note and plan.query:  # Matched a restaurant name, not the dish.
-            return []
+            r.items = []
+        if not r.items and plan.query in ALIKE:  # The same dish under another name.
+            return await self.find(plan.model_copy(update={"query": ALIKE[plan.query]}), cap, **extra)
         return [
             i
             for i in r.items
@@ -203,8 +274,14 @@ class Conversation:
         lead = "Check your order. Nothing is placed yet."
         if r.needs_extra_confirmation:
             lead += f" It is {' and '.join(r.extra_confirmation_reasons)}, so I'll ask you twice."
+        text = preview(r, self.turn.payment)
+        if r.delivery_note:
+            text = text.replace(" Reply yes", f" Delivery note: {r.delivery_note}. Reply yes")
+            lead += f" Delivery note: {r.delivery_note}."
+        self.state["total"] = r.total
         return Reply(
-            text=preview(r, self.turn.payment), lead=lead, result=r, payment=self.turn.payment
+            text=text, lead=lead, result=r, payment=self.turn.payment, kind="preview",
+            facts={"lines": bits(r.items), "total": r.total, "address": r.address},
         )  # fmt: skip
 
     async def done(self, r, lead=""):
@@ -216,7 +293,10 @@ class Conversation:
             )
         if issue := self.problem(r):
             return Reply(text=issue + FIX, result=r)
+        self.state["total"] = r.total
         return Reply(
+            kind="cart",
+            facts={"cart": r.cart, "lines": bits(r.items), "total": r.total},
             text=(lead + "\n" if lead else "") + summary(r),
             result=r,
             suggest=[f"Checkout cart {r.cart}", "Make it two", "Something cheaper"]
@@ -240,11 +320,14 @@ class Conversation:
             else f"Added to Cart {r.cart}.",
         )
 
-    def present(self, items, head, dish=True, ranked=False, first=""):
+    def present(self, items, head, dish=True, ranked=False, first="", plan=None, shown=()):
         """Offer restaurants side by side, one best dish each."""
         found = deck.restaurants(
-            items, self.account.taste(self.people), first, dish=dish, ranked=ranked
-        )
+            items, self.account.taste(self.people), first, dish=dish, ranked=ranked,
+            limit=TOP if dish else 8,
+        )  # fmt: skip
+        if dish:
+            self.follow(plan or self.limits, [*shown, *(c.dish.id for c in found)], "list")
         if dish:
             offers = [Offer(dish_id=c.dish.id, name=c.dish.name, restaurant_id=c.restaurant_id) for c in found]  # fmt: skip
             text = "\n".join(f"{n}. {c.dish.name} · {c.restaurant} · ₹{c.dish.price} · {c.eta} min · {c.rating}★" for n, c in enumerate(found, 1))  # fmt: skip
@@ -257,7 +340,134 @@ class Conversation:
             lead=f"{head} {ask}",
             cards=found,
             offers=offers,
+            kind="list" if dish else "",
+            facts={"rows": text},
         )
+
+    def follow(self, plan, shown, kind, failed=False):
+        """Remember the last search, so "another one" and "25 minutes is okay" have a meaning."""
+        self.state["last"] = {
+            "text": plan.query or plan.cuisine or "food", "plan": plan.model_dump(),
+            "shown": list(dict.fromkeys(shown))[-60:], "kind": kind, "failed": failed,
+        }  # fmt: skip
+
+    async def recommend(self, plan, prefer=(), lead="", novel=False, shown=()):
+        """One dish that meets every limit, and why. It never touches the cart.
+
+        The stated aim ranks first, then time, rating, price and id. prefer holds dish words
+        for a meal or the weather, which only count when the user brought those up.
+        """
+        plan = merge(plan, self.prior)
+        if self.account.holding() and self.now.max_price == NO_CAP and plan.max_price < NO_CAP:
+            plan.max_price -= (await self.call("view_cart")).total
+        self.account.keep_limits({**self.account.limits(), **self.browsing_limits()})
+        items = await self.find(plan, min(plan.max_price, self.p.budget), limit=500)
+        if not items and plan.max_price > self.p.budget:
+            items = await self.find(plan, plan.max_price, limit=500)
+        items = [i for i in (exact(plan.query, items) or items) if i.id not in shown]
+        if not items:
+            if shown:
+                self.follow(plan, shown, "pick", failed=True)
+                return Reply(text="That's everything that fits your limits. Which one can I relax: price, time or the kind of dish?", kind="none")  # fmt: skip
+            return await self.conflict(plan)
+        past = self.account.history() if novel else {"dishes": {}, "cuisines": {}}
+        wish = self.account.prefs().get("spice")
+        named = plan.query or plan.cuisine or self.now.sort != "rating"
+
+        def fit(i):
+            name = i.name.lower()
+            return (
+                any(base(k) == base(i.name) for k in past["dishes"]),
+                bool(prefer) and not any(w in name for w in prefer),
+                not named and i.cuisine == "Desserts",
+                plan.min_spice == 0 and plan.max_spice == 5 and (
+                    wish == "mild" and i.spice_level > 2 or wish == "spicy" and i.spice_level < 4
+                ),
+                novel and i.cuisine in list(past["cuisines"])[:1],
+            )  # fmt: skip
+
+        i = min(items, key=fit)  # The first of equals keeps the order of the search.
+        self.follow(plan, [*shown, i.id], "pick")
+        self.state["last"]["prefer"] = list(prefer)
+        why = [f"It's {KIND[i.veg_type]}" if i.veg_type != "egg" else "It contains egg"]
+        if self.p.diet == "jain":
+            why[0] = "It's marked Jain-friendly"
+        limits = []
+        if plan.max_price < NO_CAP:
+            limits.append(f"your {cap_words(plan)} limit")
+        if plan.max_eta < 10000:
+            limits.append(f"{plan.max_eta} minutes")
+        fits = f" That fits {' and '.join(limits)}." if limits else ""
+        if plan.sort == "price":
+            fits += f" It's the lowest price of {len(items)} that suit you."
+        elif self.now.sort == "eta" and not limits:
+            fits += f" It's the quickest of {len(items)} that suit you."
+        elif self.now.sort == "rating" and re.search(r"\bbest\b|\brated\b", self.turn.text, re.I):
+            fits += f" It has the best rating, {i.rating}★, of {len(items)} that suit you."
+        spicy = ", spicy" if i.spice_level >= 4 else ""
+        text = f"{lead}I'd pick the {i.name} from {i.restaurant} for ₹{i.price}. {why[0]}{spicy} and should reach you in about {i.eta} minutes.{fits} Want me to add it?"
+        return Reply(
+            text=text, lead=text, cards=deck.restaurants([i]),
+            offers=[Offer(dish_id=i.id, name=i.name, restaurant_id=i.restaurant_id)],
+            suggest=["Add it", "Show me another", f"Show the menu of {i.restaurant}"],
+            kind="pick",
+            facts={"name": i.name, "restaurant": i.restaurant, "price": i.price, "eta": i.eta, "diet": i.veg_type, "spicy": i.spice_level >= 4},
+        )  # fmt: skip
+
+    async def conflict(self, plan):
+        """Nothing meets every limit. Say what each one costs and ask for one change."""
+        what = plan.query.replace("icecream", "ice cream") or plan.cuisine or "a dish"
+        if plan.diet and plan.query and not plan.query.startswith(plan.diet):
+            what = f"{plan.diet} {what}"
+        self.follow(plan, [], "pick", failed=True)
+        ways, chips = [], []
+        if plan.max_eta < 10000:
+            free = plan.model_copy(update={"max_eta": 10000, "sort": "eta"})
+            if found := await self.find(free, plan.max_price, limit=500):
+                i = found[0]
+                ways.append(f"With more time, the quickest is {i.name} at {i.eta} min for ₹{i.price}.")
+                chips.append(f"{i.eta} minutes is okay")
+        if plan.max_price < NO_CAP:
+            free = plan.model_copy(update={"max_price": NO_CAP, "sort": "price"})
+            if found := await self.find(free, NO_CAP, limit=500):
+                i = found[0]
+                ways.append(f"With a higher limit, the lowest price is ₹{i.price} for {i.name} in {i.eta} min.")
+                chips.append(f"Up to ₹{i.price} is okay")
+        stated = [x for x in (cap_words(plan) if plan.max_price < NO_CAP else "", f"{plan.max_eta} minutes" if plan.max_eta < 10000 else "") if x]
+        if not ways and len(stated) > 1:
+            both = await self.find(plan.model_copy(update={"max_eta": 10000, "max_price": NO_CAP, "sort": "price"}), NO_CAP, limit=500)
+            if both:
+                i = both[0]
+                ways.append(f"The closest is {i.name} at ₹{i.price} in {i.eta} min, so both would have to change. Which matters more, the price or the time?")
+                return Reply(text=f"I couldn't find {what} {stated[0]} in {stated[1]}. {ways[0]}", suggest=[f"Up to ₹{i.price} is okay", f"{i.eta} minutes is okay"], kind="none")
+        limits = " " + " and ".join(x if x.startswith("under") else f"within {x}" for x in stated) if stated else ""
+        text = f"I couldn't find {what}{limits} that suits you near {self.p.city}'s open restaurants."
+        ask = " Which one can I change?" if len(ways) > 1 else " Is that okay?" if ways else " Would you like a different kind of dish?"
+        return Reply(text=" ".join([text, *ways]) + ask, suggest=chips, kind="none")
+
+    async def next_one(self, last):
+        """The next suggestion after a "no", with every earlier limit still in place."""
+        plan = Plan(**last["plan"])
+        if last["kind"] == "list":
+            return await self.listing(plan, shown=last["shown"])
+        return await self.recommend(plan, last.get("prefer", ()), shown=last["shown"])
+
+    async def listing(self, plan, first="", shown=()):
+        """The best three dishes for a search, from different restaurants."""
+        items = await self.find(plan, min(plan.max_price, self.p.budget), limit=500)
+        if not items and plan.max_price > self.p.budget:
+            items = await self.find(plan, plan.max_price, limit=500)
+        close = exact(plan.query, items)
+        items = [i for i in (close or items) if i.id not in shown]
+        if not items:
+            if shown:
+                self.follow(plan, shown, "list", failed=True)
+                return Reply(text="Those are all the matches. Shall I relax the price, the time or the dish?", kind="none")
+            return await self.conflict(plan)
+        how = {"eta": "quickest first", "price": "lowest price first", "rating": "best rated first"}[plan.sort]
+        what = f"{plan.query} options" if plan.query else "options"
+        head = f"{'More' if shown else 'Here are'} {what}, {how}."
+        return self.present(items, head, ranked=plan.sort != "rating", first=first, plan=plan, shown=shown)
 
     async def menu(self, restaurant_id):
         r = await self.call("get_menu", restaurant_id=restaurant_id)
@@ -333,11 +543,22 @@ class Conversation:
             name = "yes"  # Nothing to buy yet, so this can only accept an offer.
         if name == "yes":
             if turn.confirmation_id:
-                r = await call(
-                    "place_order",
-                    confirmation_id=turn.confirmation_id,
-                    payment_method=turn.payment,
-                )
+                try:
+                    r = await call(
+                        "place_order",
+                        confirmation_id=turn.confirmation_id,
+                        payment_method=turn.payment,
+                    )
+                except Rejected as e:
+                    # The approval no longer counts. Show what would be ordered now and ask again.
+                    held = await call("view_cart")
+                    if not held.items or "already" in str(e):
+                        return Reply(text=str(e))
+                    reply = await self.show()
+                    reply.text = f"{str(e).split(' Preview again')[0]}\n{reply.text}"
+                    reply.lead = reply.lead and f"{str(e).split(' Preview again')[0]} {reply.lead}"
+                    reply.kind = ""
+                    return reply
                 if r.order:
                     text = f"Order {r.order.order_id} placed for ₹{r.order.total}, about {r.order.eta} min. {PAY[turn.payment]}, simulated. I'll keep you posted here."
                     waiting = [f"Cart {c.number} from {c.restaurant}, ₹{c.total}" for c in r.carts]  # fmt: skip
@@ -346,6 +567,8 @@ class Conversation:
                     return Reply(
                         text=text,
                         result=r,
+                        kind="placed",
+                        facts={"id": r.order.order_id, "total": r.order.total, "eta": r.order.eta},
                         suggest=[
                             "Track my order",
                             *[f"Checkout cart {c.number}" for c in r.carts],
@@ -354,7 +577,7 @@ class Conversation:
                 return Reply(text=second_check(r), result=r, payment=turn.payment)
             if len(turn.offers) == 1:
                 return await self.take(turn.offers[0])
-            if turn.offers:
+            if turn.offers and not turn.offers[-1].replace_id:
                 return Reply(
                     text="Which one? Say first, second or the dish name.",
                     offers=turn.offers,
@@ -365,6 +588,7 @@ class Conversation:
         if name == "cancel_help":
             return Reply(text="Nothing was cancelled. To cancel, say cancel my order. That works until the restaurant starts preparing it.")  # fmt: skip
         if name == "no":
+            self.account.withdraw()
             return Reply(text=UNCHANGED + " You can edit your cart or ask for something else.")  # fmt: skip
         if name == "greet":
             return Reply(text="Hello! Tell me a dish, cuisine, budget or delivery time. What are you craving?")  # fmt: skip
@@ -406,7 +630,7 @@ class Conversation:
             return await self.done(r, f"Your usual from {usual[0].restaurant}:")
 
     async def cancel(self, match=lambda o: True):
-        """Cancel one order. With several still open, ask which one."""
+        """Ask before cancelling one order. With several still open, ask which one."""
         early = [o for o in self.account.orders() if o.status in ("PLACED", "ACCEPTED")]
         found = [o for o in early if match(o)]
         if len(found) > 1:
@@ -420,9 +644,21 @@ class Conversation:
         elif early:
             return Reply(text="I can't find that order. Nothing was cancelled.")
         else:
-            order_id = (await self.call("track_order")).order.order_id
+            r = await self.call("track_order")
+            state = r.order.status.replace("_", " ").lower()
+            return Reply(text=f"Order {r.order.order_id} is {state}, so it can't be cancelled any more. That works only until the restaurant starts preparing it.", result=r)  # fmt: skip
+        r = await self.call("track_order", order_id=order_id)
+        self.state["ask"] = {"do": "cancel", "id": order_id}
+        return Reply(
+            text=f"Order {order_id} from {r.order.items[0].restaurant} for ₹{r.order.total} can still be cancelled. There's no fee, and payment was simulated, so there's nothing to refund. Shall I cancel it?",
+            result=r,
+            suggest=["Yes, cancel it", "Keep my order"],
+        )
+
+    async def cancelled(self, order_id):
+        """The user confirmed. The server checks the status once more."""
         r = await self.call("cancel_order", order_id=order_id)
-        return Reply(text=f"Order {r.order.order_id} · {r.order.status}", result=r)
+        return Reply(text=f"Order {r.order.order_id} · {r.order.status}. No money was taken.", result=r)
 
     async def take(self, offer):
         if any(w in offer.name.lower() for w in self.limits.avoid):
@@ -430,6 +666,17 @@ class Conversation:
         # "The first one, two plates" names a quantity. "Add 2" picks the second option.
         if not offer.dish_id:
             return await self.menu(offer.restaurant_id)
+        if offer.replace_id:
+            return await self.instead(offer)
+        dish = dishes.get(offer.dish_id)
+        listed = blockers(dish, [*self.limits.exclude, *self.p.allergens]) if dish else []
+        if listed:
+            what = " and ".join(listed).replace("_", " ")
+            self.state["ask"] = {"do": "another", "text": ""}
+            return Reply(
+                text=f"Blocked: {dish['name']} contains {what}. I haven't added it. Shall I look for another option?",
+                kind="conflict", facts={"name": dish["name"], "what": listed[0]},
+            )  # fmt: skip
         n = self.now.quantity if self.now.counted and self.now.quantity > 1 else offer.quantity  # fmt: skip
         if re.fullmatch(r"\D*\d\D*", self.turn.text) and not nlu.food_words(self.turn.text.lower()):  # fmt: skip
             n = offer.quantity
@@ -437,6 +684,19 @@ class Conversation:
         dish = dishes.get(offer.dish_id)
         place = dish["restaurant_id"] if dish else ""
         return await self.added(await self.put(offer.dish_id, place, n), before)
+
+    async def instead(self, offer):
+        """Use another of the swaps that were shown. Only that one line changes, or nothing."""
+        held = await self.call("view_cart")
+        if offer.dish_id == offer.replace_id:
+            return await self.done(held, f"{offer.name} is already in your cart.")
+        old = next((i for i in held.items if i.id == offer.replace_id and not i.who), None)
+        if not old:
+            return Reply(text="That dish is no longer in your cart. Nothing changed. What would you like?")
+        r = await self.call(
+            "add_to_cart", action="replace", replace_id=old.id, dish_id=offer.dish_id, quantity=old.quantity,
+        )  # fmt: skip
+        return await self.done(r, f"Swapped {old.name} for {offer.name}.")
 
     def picked(self, t):
         """Resolve "the second one" or a dish name against what was just shown."""
@@ -493,6 +753,7 @@ class Conversation:
         )
         other = re.search(r"\b(?:something else|another option|different (?:one|dish)|kuch aur)\b", t)  # fmt: skip
 
+        t = re.sub(r"^(?:add |get |and )?another(?: one)?$", "one more", t)
         resize = re.search(r"\b(?:make (?:it|that|them|this|the)|change (?:it |the )?(?:quantity )?to|increase|decrease|reduce|quantity|double|(?:one|\d+|two|three) (?:more|less|extra)|ek aur|kar do|(?:\d+|two|three|four|five|six) of (?:them|it|those|these))\b", t)  # fmt: skip
         if resize and not relative and not (swap and nlu.food_words(t)):
             plan = extract(t)
@@ -524,6 +785,8 @@ class Conversation:
         return None
 
     async def resize(self, cart, old, n):
+        if n == 0:
+            return Reply(text=f"That would leave no {old.name}. Say remove it if that's what you want.")
         if not 1 <= n <= 99:
             return Reply(text="I can do 1 to 99 portions of a dish. How many would you like?")  # fmt: skip
         total = cart.total + (n - old.quantity) * old.price
@@ -531,7 +794,7 @@ class Conversation:
             self.limits.max_price = self.now.max_price // self.now.quantity * n
         if n > old.quantity and total > self.limits.max_price:
             return Reply(
-                text=f"That would be ₹{total}, over your requested budget of ₹{self.limits.max_price}. Cart unchanged. Choose a smaller quantity?"
+                text=f"{n} would cost ₹{n * old.price}. That would be ₹{total}, over your requested budget of ₹{self.limits.max_price}. Cart unchanged. Choose a smaller quantity?"
             )
         return await self.done(
             await self.call("add_to_cart", dish_id=old.id, quantity=n, action="set")
@@ -556,6 +819,9 @@ class Conversation:
         found = [i for i in await self.find(plan, cap, **extra) if i.id not in held]
         if not found:
             return Reply(text=f"I found no suitable swap for {old.name}. Keep it?")
+        if not plan.query:  # "Something less spicy" than kadai paneer is another paneer dish first.
+            kin = set(nlu.food_words(old.name.lower()))
+            found.sort(key=lambda i: not kin & set(nlu.food_words(i.name.lower())))
         r = await self.call(
             "add_to_cart",
             action="replace",
@@ -563,7 +829,14 @@ class Conversation:
             dish_id=found[0].id,
             quantity=old.quantity,
         )
-        return await self.done(r, f"Swapped {old.name} for {found[0].name}.")
+        reply = await self.done(r, f"Swapped {old.name} for {found[0].name}.")
+        others = list({i.name: i for i in reversed(found) if i.name != found[0].name}.values())[::-1][:2]
+        if others and reply.kind == "cart":
+            now = found[0].id
+            reply.offers = [Offer(dish_id=i.id, name=i.name, restaurant_id=i.restaurant_id, replace_id=now) for i in (found[0], *others)]  # fmt: skip
+            also = "; ".join(f"{n}. {i.name} ₹{i.price}, spice {i.spice_level}/5" for n, i in enumerate(others, 2))
+            reply.text += f" Or say second{' or third' if len(others) > 1 else ''} for {also}."
+        return reply
 
     async def browse(self, t):
         if self.now.max_price < NO_CAP and not self.fixed:
@@ -572,6 +845,8 @@ class Conversation:
                 # The new limit is for something else, not for food already chosen.
                 self.account.new_cart(self.people)
         plan = merge(extract(t), Plan(**self.browsing_limits()))
+        if plan.restaurant_name and (reply := await self.branches(plan) or await self.moved_on(plan)):
+            return reply
         self.account.keep_limits({**self.account.limits(), **self.browsing_limits()})
         if plan.restaurant_name and not plan.query:
             r = await self.call("search_restaurants", restaurant_name=plan.restaurant_name, limit=1)  # fmt: skip
@@ -595,9 +870,21 @@ class Conversation:
             lead = (
                 f"{count}{what}{' in ' + self.p.city if plan.max_eta == 10000 else ''}."
             )
-            if n > 8:
-                lead += " Here are the best 8."
-            return self.present(items, lead, not listing, ranked, first)
+            most = 8 if listing else TOP
+            if n > most:
+                lead += f" Here are the best {most}."
+            if not listing:
+                close = exact(plan.query, items)
+                if plan.query and not close and plan.max_eta < 10000:
+                    later = plan.model_copy(update={"max_eta": 10000, "sort": "eta"})
+                    if late := exact(plan.query, await self.find(later, cap, limit=500)):
+                        lead = f"{late[0].name} takes about {late[0].eta} min from {late[0].restaurant}. A close one arrives in time. Would you keep the exact dish or the time?"
+                elif plan.query and not close:
+                    lead = f"There's no {plan.query} by exactly that name near you right now. The closest:"
+                items = close or items
+            return self.present(items, lead, not listing, ranked, first, plan)
+        if plan.max_eta < 10000 and plan.max_price < NO_CAP and not listing:
+            return await self.conflict(plan)
         return await self.slower(plan, cap) or await self.alternative(
             plan, min(plan.max_price, NO_CAP), self.p.budget, cart, {}
         )
@@ -609,7 +896,33 @@ class Conversation:
             exclude=self.limits.exclude,
             avoid=self.limits.avoid,
         )
-        return kept.model_dump(exclude_defaults=True)
+        kept = kept.model_dump(exclude_defaults=True)
+        if self.account.limits().get("firm"):  # "Only veg today" outlives the question it came with.
+            stored = self.account.limits()
+            kept |= {k: stored[k] for k in ("diet", "max_spice", "firm") if k in stored}
+        return kept
+
+    def hold_firm(self):
+        """Keep a diet or mildness that was stated for the whole conversation."""
+        t = nlu.clean(self.turn.text).rstrip(".!")
+        first = t.split(".")[0]
+        if not (nlu.FIRM.search(t) or nlu.FIRM.search(first)) or nlu.NEGATED.search(t):
+            return ""
+        n, said = self.now, []
+        new = {"firm": True}
+        if n.diet:
+            new["diet"] = n.diet
+            said.append(f"{DIETS[n.diet]} only")
+        if n.max_spice <= 2:
+            new["max_spice"] = n.max_spice
+            said.append("mild food")
+        if not said:
+            return ""
+        self.account.keep_limits({**self.account.limits(), **new})
+        text = f"Got it, {' and '.join(said)} from here on."
+        if nlu.VEGAN.search(t):
+            text += " The menus don't mark vegan dishes, so I leave out everything that lists dairy or egg. Please check the rest with the restaurant."
+        return text
 
     async def slower(self, plan, cap, **extra):
         """Nothing arrives in time, so show what comes soonest instead of nothing."""
@@ -620,21 +933,65 @@ class Conversation:
         if not items:
             return None
         what = plan.query or "food"
+        items = exact(plan.query, items) or items
         head = f"I can't get {what} to {self.p.address} in {plan.max_eta} min. The quickest takes {items[0].eta} min."
-        reply = self.present(items, head, ranked=True)
+        if len(plan.query.split()) > 1:  # A close variant may still make it in time.
+            near = await self.find(plan.model_copy(update={"query": plan.query.split()[-1]}), cap, **extra)
+            if near:
+                head += f" In time I can get {near[0].name} from {near[0].restaurant}, ₹{near[0].price}, {near[0].eta} min. Keep the dish or the time?"
+        reply = self.present(items, head, ranked=True, plan=plan)
+        self.state["last"]["failed"] = True
         if self.p.lat is None:
             reply.notice = "I'm measuring from the city centre. Set your location for real times."  # fmt: skip
             reply.suggest = ["Set my location"]
         return reply
+
+    async def branches(self, plan):
+        """Two open restaurants share the name that was given, so ask which one."""
+        name = plan.restaurant_name.lower()
+        same = [
+            r for r in restaurants.values()
+            if name and r["city"] == self.p.city and r["is_open"] and r["name"].lower().startswith(name)
+        ]  # fmt: skip
+        if len(same) < 2 or any(r["name"].lower() == name for r in same):
+            return None
+        same = same[:3]
+        what = f"{plan.query} from " if plan.query else "order from "
+        return Reply(
+            text=f"There are {len(same)} open places with that name: {', '.join(r['name'] for r in same[:-1])} and {same[-1]['name']}. Which one do you mean?",
+            suggest=[what + r["name"] for r in same],
+        )
+
+    async def moved_on(self, plan):
+        """The named restaurant can't serve this dish now. Look for the same dish elsewhere."""
+        r = next((r for r in restaurants.values() if r["name"].lower() == plan.restaurant_name.lower() and r["city"] == self.p.city), None)
+        if not r or not plan.query:
+            return None
+        named = [d for d in dishes.values() if d["restaurant_id"] == r["id"] and all(w in d["name"].lower() for w in plan.query.split())]
+        if r["is_open"] and (not named or any(map(in_stock, named))):
+            return None  # Diet, allergies, price or time stand in the way. Those have their own replies.
+        why = f"{r['name']} is closed right now." if not r["is_open"] else f"{base(named[0]['name']).title()} is sold out at {r['name']}."
+        other = plan.model_copy(update={"restaurant_name": ""})
+        found = exact(plan.query, await self.find(other, plan.max_price, limit=500))
+        if not found:
+            return Reply(text=why + f" No other open place has {plan.query} within your limits. Would you like something similar?")
+        i = found[0]
+        self.follow(other, [i.id], "pick")
+        text = f"{why} {i.name} is also at {i.restaurant} for ₹{i.price}, about {i.eta} min. Nothing added. Would you like that one?"
+        return Reply(text=text, lead=text, cards=deck.restaurants([i]), offers=[Offer(dish_id=i.id, name=i.name, quantity=plan.quantity, restaurant_id=i.restaurant_id)])  # fmt: skip
 
     async def order(self, t, cart):
         joiner, plans = nlu.split_dishes(t)
         plans = [merge(x, self.prior) for x in plans]
         plan = plans[0]
         if plan.clarify and not plan.surprise:
+            if m := UNKNOWN.match(t):
+                return Reply(text=f"I couldn't find {m[1]} on any open menu in {self.p.city}. Would you like something similar, or another dish?", suggest=STARTERS)
             return Reply(text=UNCLEAR, suggest=STARTERS)
         if max(x.quantity for x in plans) > 99:
             return Reply(text="I can do up to 99 portions of a dish. How many would you like?")  # fmt: skip
+        if plan.restaurant_name and (reply := await self.branches(plan) or await self.moved_on(plan)):
+            return reply
         if plan.restaurant_name and not plan.query and not plan.surprise:
             return await self.browse(t)
         stated = (
@@ -665,6 +1022,13 @@ class Conversation:
                     caps.append(stated // option.quantity)
                 for cap in caps:
                     found = await self.find(option, cap, **extra) if cap > 0 else []
+                    near, found = found, exact(option.query, found)
+                    if near and not found and cap == caps[-1] and not extra:
+                        if late := await self.slower(option, cap):
+                            return late
+                        return self.variant(option, near)
+                    if len(plans) == 1 and (unclear := self.ambiguous(option, found)):
+                        return unclear
                     if found:
                         i = self.favourite(found) if option.surprise else found[0]
                         r = await self.put(i.id, i.restaurant_id, option.quantity)
@@ -673,6 +1037,35 @@ class Conversation:
             return await self.apart(plans, plan.max_price)
         slower = await self.slower(plan, max(1, stated) // plan.quantity, **extra)
         return slower or await self.alternative(plan, stated, budget, cart, extra)
+
+    def variant(self, plan, near):
+        """The named dish is not available, but a close one is. Offer it and say what differs."""
+        i, n = near[0], plan.quantity
+        extra = " ".join(w for w in base(i.name).split() if w not in plan.query.split()).title()
+        text = (
+            f"{plan.query.capitalize()} isn't available near you within your limits right now. {i.name} from {i.restaurant} is close: "
+            f"it's the {extra or 'nearest'} version, spice {i.spice_level}/5, ₹{i.price}, about {i.eta} min. Nothing added. Would that work?"
+        )
+        self.follow(plan, [i.id], "pick")
+        return Reply(text=text, lead=text, cards=deck.restaurants([i]), offers=[Offer(dish_id=i.id, name=i.name, quantity=n, restaurant_id=i.restaurant_id)])  # fmt: skip
+
+    def ambiguous(self, plan, found):
+        """ "Biryani" for someone who eats meat could be either kind, so ask which."""
+        if self.p.diet != "nonveg" or plan.diet or plan.nonveg or len(plan.query.split()) != 1:
+            return None
+        kinds = {}
+        for i in found:
+            kinds.setdefault(i.veg_type, base(i.name).title())
+        if not {"veg", "nonveg"} <= kinds.keys():
+            return None
+        return Reply(text=f"Veg or non-veg? For example {kinds['veg']} or {kinds['nonveg']}.", suggest=[kinds["veg"], kinds["nonveg"]])  # fmt: skip
+
+    async def either(self):
+        """The same question before a model is asked, so it cannot guess the kind."""
+        n = self.now
+        if self.p.diet != "nonveg" or n.diet or n.nonveg or len(n.query.split()) != 1 or nlu.browsing(self.turn.text):  # fmt: skip
+            return None
+        return self.ambiguous(n, await self.find(n, n.max_price, limit=500))
 
     def favourite(self, items):
         """For "surprise me": a well rated dish of a kind these people have liked before."""
@@ -725,12 +1118,14 @@ class Conversation:
                 "Nothing added. Should I use another cart?",
                 suggest=["Start a new cart"],
             )
+        if plan.query in ("icecream", "kulfi", "waffle", "pancake"):
+            return await self.sweets(plan, stated, extra)
         wanted = " ".join([plan.query or plan.cuisine or plan.restaurant_name]).strip()
         lead = f"No match for {wanted} " if wanted else "No match "
         lead += f"in {self.p.city} that fits your diet, allergies and other limits."
         capped = plan.max_price < NO_CAP
         if capped:
-            lead = lead[:-1] + f", such as under ₹{plan.max_price + 1}."
+            lead = lead[:-1] + f", such as {cap_words(plan) if plan.strict else f'up to {cap_words(plan)}'}."
         broad = plan.model_copy(update={"query": "", "cuisine": "", "restaurant_name": "", "nonveg": False})  # fmt: skip
         # Prefer something close to the request before falling back to anything safe.
         tries = [broad.model_copy(update={"query": w}) for w in reversed(plan.query.split())]  # fmt: skip
@@ -751,6 +1146,17 @@ class Conversation:
                     suggest=["No limit"] if capped else [],
                 )  # fmt: skip
         return Reply(text=lead + " Would you like another dish?", suggest=["No limit"] if capped else [])  # fmt: skip
+
+    async def sweets(self, plan, stated, extra):
+        """No ice cream here. A biryani would be no answer, so only another dessert is named."""
+        what = plan.query.replace("icecream", "ice cream")
+        text = f"I couldn't find {what} at an open place in {self.p.city} within your limits."
+        found = await self.find(plan.model_copy(update={"query": "", "cuisine": "Dessert"}), max(stated, 1), **extra)
+        if found:
+            self.follow(plan.model_copy(update={"query": "", "cuisine": "Dessert"}), [], "list")
+            text += f" There are other desserts, such as {base(found[0].name)} for ₹{found[0].price}. Shall I show those?"
+            self.state["ask"] = {"do": "another", "text": "", "cuisine": "Dessert"}
+        return Reply(text=text, suggest=["Show me desserts"] if found else [])
 
     def statement(self, t, cart):
         """Limits without a request. They must never add a dish."""

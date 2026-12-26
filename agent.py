@@ -4,25 +4,35 @@ import asyncio
 import json
 import os
 import re
+import time
 
 import httpx
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 from pydantic import BaseModel, Field
 
+import answers
 import context
+import groups
+import language
+import mealplan
 import nlu
+import places
 import planner
 import rules
 import store
-from account import Account
-from domain import Payment, PolicyError, Result
+from account import Account, Place
+from domain import Payment, PolicyError, Result, allowed, dishes
+from rules import Rejected
 
 MCP_URL = os.getenv("MCP_URL") or f"http://127.0.0.1:{os.getenv('PORT', '8000')}/mcp"
 
 
-class Rejected(Exception):
-    """A tool refused. The message is safe to show."""
+TOOL_SECONDS = float(os.getenv("TOOL_TIMEOUT", "20"))
+
+
+class Down(Rejected):
+    """A tool did not answer, so its result is unknown. That is not the same as "nothing found"."""
 
 
 class Exchange(BaseModel):
@@ -36,6 +46,7 @@ class Turn(BaseModel):
     confirmation_id: str = ""
     previous: str = Field(default="", max_length=800)
     look: bool = False  # The user asked for ideas only. It can restrict, never permit.
+    spoken: str = Field(default="", max_length=800)  # The user's own words, set by the server.
     patient: bool = False  # Evaluation: wait for quota and never use the backup.
     pending: rules.Pending | None = None
     payment: Payment = "cod"
@@ -51,26 +62,177 @@ async def handle(turn, call, usage, session, account, state):
     4. Fixed commands and clear edits are deterministic, so a model never handles approval.
     """
     setting = context.Setting(turn, call, account)
+    memory = setting.state = account.state()
+    ask = memory.pop("ask", None)
+    lang = listen(turn, account, memory)
+    had_ticket, talk = turn.confirmation_id, None
     try:
-        reply = await setting.settle()
+        reply = await opening(turn, call, account, memory, setting, ask)
+        reply = reply or await setting.settle()
         if not reply:
             p = account.eater()
             talk = state["talk"] = rules.Conversation(
                 turn, p, call, account, setting.fixed
             )
+            talk.state = memory
             if not nlu.question(turn.text):
                 talk.keep_exclusions()
+                if held := talk.hold_firm():
+                    setting.notes.append(held)
             reply = setting.command and await setting.command(talk)
             reply = reply or await respond(talk, nlu.intent(turn.text), usage, session)
             if talk.left_out and (reply.cards or reply.result or "No match" in reply.text):  # fmt: skip
                 remind(reply, talk)
+            if had_ticket and talk.wrote and reply.kind == "cart":
+                # "Yes, but make it three" changed what was approved, so show it and ask again.
+                fresh = await talk.show()
+                if fresh.result:
+                    fresh.text = "I've updated the cart, so please review it again.\n" + fresh.text
+                    fresh.lead = "I've updated the cart, so please review it again. " + fresh.lead
+                    reply = fresh
     except (Rejected, PolicyError) as e:
         reply = rules.Reply(text=str(e))
+    if talk and talk.limits.strict:
+        # Repeat the limit the way the user said it: "under ₹300", not "₹299".
+        cap = talk.limits.max_price
+        reply.text = re.sub(rf"\b(budget of|limit of|over the) ₹{cap}\b", rf"\1 under ₹{cap + 1}", reply.text)
+    account.keep_state(memory)
+    prefs = account.prefs()
+    if spoken := language.say(reply.kind, lang, reply.facts):
+        reply.text = reply.lead = spoken
+    if prefs.get("plain"):
+        reply.cards, reply.lead = [], ""
     if setting.notes:
         note = " ".join(setting.notes)
         reply.text = note + "\n" + reply.text
         reply.lead = reply.lead and note + "\n" + reply.lead
     return reply
+
+
+def listen(turn, account, memory):
+    """Settle the language and put the request into words the parser knows."""
+    for pair in turn.context:  # A PIN typed earlier must not reach a model.
+        pair.question = answers.scrub(pair.question)
+    turn.previous = language.english(answers.scrub(turn.previous)) if turn.previous else ""
+    wanted = language.switch(turn.text)
+    heard = language.detect(turn.text)
+    if wanted:
+        account.wish(lang=wanted)
+        memory["switched"] = True
+    elif heard and heard != "en":
+        memory["lang"] = heard
+    elif heard == "en":
+        memory.pop("lang", None)
+    lang = wanted or memory.get("lang") or account.prefs().get("lang") or "en"
+    turn.spoken = turn.text
+    if not answers.SECRET.search(turn.text):
+        turn.text = nlu.plainly(language.english(turn.text))[:800]
+    return lang
+
+
+async def opening(turn, call, account, memory, setting, ask):
+    """Everything that can be settled before reading the message as a food request."""
+    talk = rules.Conversation(turn, account.eater(), call, account)
+    talk.state = memory
+    if memory.pop("switched", None):
+        if last := memory.get("last"):
+            plan = nlu.Plan(**last["plan"])
+            return await (talk.listing(plan) if last["kind"] == "list" else talk.recommend(plan))
+        lang = language.NAMES[account.prefs()["lang"]]
+        return rules.Reply(text=f"Okay, I'll reply in {lang} where I can. What would you like?", kind="hungry")
+    fill(turn, account, setting)
+    if turn.pending and turn.pending.slot == "diners" and mealplan.GROUP.search(nlu.clean(turn.text)):  # fmt: skip
+        return await answers.plan_meal(talk, nlu.clean(f"{turn.pending.text}: {turn.text}"))
+    if turn.pending and not turn.pending.slot:
+        return None  # Someone's diet is being answered.
+    said = nlu.intent(turn.text)
+    if what := memory.get("doubt"):  # "Is wheat an allergy for you?" is still unanswered.
+        if nlu.allergies(turn.text)[0]:
+            del memory["doubt"]
+        elif said == "yes" and not turn.offers:
+            del memory["doubt"]
+            turn.text = f"I'm allergic to {what}"
+            return None
+        elif said == "no" or re.match(r"no\b", nlu.clean(turn.text)):
+            del memory["doubt"]
+            return rules.Reply(text=f"Okay, I won't treat {what} as an allergy. Your cart is unchanged.")
+        elif said == "preview" or nlu.paying(turn.text) or re.search(r"\bcheck ?out\b|\bplace\b", nlu.clean(turn.text)):
+            return answers.doubt(talk, what)
+    if ask and not turn.confirmation_id:
+        words = nlu.clean(turn.text).rstrip(".! ")
+        accepts = CALL_OFF if ask["do"] == "cancel" else ACCEPT
+        if said == "yes" or accepts.match(words):
+            return await agreed(ask, talk)
+        if said == "no" or re.match(r"(?:no\b.*|keep (?:it|my order)|not now)$", nlu.clean(turn.text).rstrip(".!")):  # fmt: skip
+            kept = "Okay, your order is still active." if ask["do"] == "cancel" else "Okay, I've left everything as it was."
+            return rules.Reply(text=kept)
+    talk = rules.Conversation(turn, account.eater(), call, account)
+    talk.state = memory
+    if len(turn.offers) == 1 and ACCEPT.match(nlu.clean(turn.text).rstrip(".! ")):
+        return await talk.take(turn.offers[0])
+    if len(turn.offers) > 1 and ACCEPT.match(nlu.clean(turn.text).rstrip(".! ")) and not turn.offers[-1].replace_id:
+        return rules.Reply(text="Which one? Say first, second or the dish name.", offers=turn.offers)
+    return (
+        await answers.early(talk)
+        or await answers.note(talk)
+        or await answers.inquire(talk)
+    )
+
+
+# Agreeing to one suggestion on screen. It can fill a cart. It can never place an order.
+ACCEPT = re.compile(
+    r"^(?:(?:yes|ok|okay|sure|fine|yeah)[ ,]+)*that one(?: please)?$|^(?:(?:haan?|ok|yes)[ ,]+)*(?:daa?l do|add kar ?do|le lo|chalega)$|^(?:(?:yes|yeah|yep|ok|okay|sure|haan|please|fine|alright|cool|great)[ ,]+)*(?:add|take|get|i'll take|i want|let's have|go with) (?:it|that|this|the)(?: one| dish| special)?(?: please| to (?:my|the) cart| as well| too| also| from [a-z' ]+ ?\d*)*[.! ]*$"
+)
+
+
+CALL_OFF = re.compile(r"^(?:(?:yes|yeah|yep|ok|okay|sure|haan|please|fine|alright|cool|great)[ ,]+)*cancel (?:it|that|the order|my order)(?: please)?$")
+
+
+def fill(turn, account, setting):
+    """Save what a guest has just said about themselves in place of a default."""
+    unsure = account.profile().unsure
+    slot = turn.pending and turn.pending.slot
+    if slot in ("diet", "city") or unsure:
+        text = nlu.clean(turn.text)
+        plan = nlu.extract(text)
+        diet = nlu.diet_said(text) if slot in ("diet", "city") else plan.diet or ("nonveg" if plan.nonveg else None)  # fmt: skip
+        theirs = nlu.eaters(turn.text, account.people())[0] or nlu.question(turn.text)
+        if diet and "diet" in unsure and not theirs and not nlu.NEGATED.search(text):
+            account.settle_guess(diet=diet)
+            setting.notes.append(f"Noted: {context.DIETS[diet]}.")
+        spot = places.mentioned(turn.text) if slot in ("diet", "city") else None
+        if spot:
+            account.move(Place(city=spot[0], area=spot[1]))
+        if slot in ("diet", "city") and (diet or spot):
+            turn.text, turn.pending = turn.pending.text, None
+
+
+async def agreed(ask, talk):
+    """A yes to a question Genie just asked. Every write is checked again by the server."""
+    account = talk.account
+    if ask["do"] == "cancel":
+        return await talk.cancelled(ask["id"])
+    if ask["do"] == "another":
+        plan = talk.limits.model_copy(update={"query": ask["text"], "cuisine": ask.get("cuisine", ""), "clarify": False})
+        return await talk.recommend(plan)
+    if ask["do"] == "repeat":
+        order = next(o for o in account.orders() if o.order_id == ask["id"])
+        if account.holding() or account.sharing():
+            account.new_cart(account.serving())
+        for i in order.items:
+            r = await talk.call("add_to_cart", dish_id=i.id, quantity=i.quantity)
+        return await talk.done(r, f"Added your last completed order from {order.items[0].restaurant}.")
+    p, mine, seats = account.profile(), {}, []
+    for s in ask["seats"]:
+        fits = allowed(dishes[s["dish_id"]], p.diet, p.allergens)
+        if not mine and fits and (s["name"] == "me" or s["diet"] == p.diet):
+            mine[s["dish_id"]] = 1
+        else:
+            seats.append(groups.Seat(**{**s, "name": "Host" if s["name"] == "me" else s["name"]}))
+    groups.seat_all(account.uid, ask["place"], mine, seats, ask["limits"])
+    r = await talk.call("view_cart")
+    text = f"Added the plan to Cart {r.cart}.\n{rules.summary(r)}"
+    return rules.Reply(text=text, result=r, suggest=[f"Checkout cart {r.cart}"])
 
 
 def remind(reply, talk):
@@ -103,8 +265,20 @@ async def respond(talk, name, usage, session):
                 name = None
     if not name and not reading and talk.now.clarify and nlu.paying(turn.text):
         name, turn.payment = "pay", nlu.paying(turn.text)
+    if name == "greet":
+        return answers.greet(talk)
+    if name == "track":
+        return await answers.standing(talk)
+    if name == "usual" and (gone := answers.usual_gone(talk)):
+        return gone
     if name:
         return await talk.command(name)
+    if not turn.confirmation_id or turn.look:
+        # "You choose", "another one" and "sort by price" have one right answer.
+        reply = await answers.refine(talk) or await answers.choose(talk)
+        reply = reply or await answers.hungry(talk) or answers.feeling(talk)
+        if reply:
+            return reply
     if asking and not settings:
         return (
             await talk.browse(nlu.clean(turn.text))
@@ -138,6 +312,8 @@ async def respond(talk, name, usage, session):
         asked = turn.context and turn.context[-1].answer.rstrip().endswith("?")
         if nlu.vague(text) and not asked:
             return rules.Reply(text=rules.UNCLEAR, suggest=rules.STARTERS)
+    if not reading and (unclear := await talk.either()):
+        return unclear
     if nlu.browsing(text) and talk.now.restaurant_name and not talk.now.query:
         return await talk.browse(text)  # A menu needs no judgement.
     tools = (await session.list_tools()).tools
@@ -191,6 +367,20 @@ def summarize(name, args, r):
     return f"{name}({detail}) → {outcome}"
 
 
+def unknown(name, account):
+    """A tool gave no answer. Read what was really saved before anyone tries again."""
+    if name == "place_order":
+        last = next(iter(account.orders()), None)
+        if last and time.time() - last.placed_at < 120:
+            return f"The reply got lost, but order {last.order_id} for ₹{last.total} was created. It won't be placed again."
+        return "The reply got lost. I checked, and no order was created. Say checkout to review it again."
+    if name == "add_to_cart":
+        held = next((c for c in account.carts() if c["active"]), None)
+        has = ", ".join(f"{i['quantity']} × {i['name']}" for i in held["items"]) if held else ""
+        return f"The reply got lost. I checked, and your cart has {has or 'nothing in it'}."
+    return "I couldn't check that just now, so I don't know what's available. Nothing changed. Shall I try again?"
+
+
 async def chat(token, turn):
     queue = asyncio.Queue()
     account = Account(store.identify(token))
@@ -209,9 +399,14 @@ async def chat(token, turn):
                 await session.initialize()
 
                 async def call(name, **args):
-                    res = await session.call_tool(name, args)
-                    if not res.structuredContent:
-                        raise Rejected("Tool failed. Check your request.")
+                    try:
+                        async with asyncio.timeout(TOOL_SECONDS):
+                            res = await session.call_tool(name, args)
+                    except TimeoutError:
+                        res = None
+                    if not res or not res.structuredContent:
+                        await queue.put({"tool": name, "ok": False, "summary": f"{name} → no answer"})
+                        raise Down(unknown(name, account))
                     result = Result.model_validate(res.structuredContent)
                     await queue.put(
                         {
@@ -224,6 +419,10 @@ async def chat(token, turn):
                         raise Rejected(result.error)
                     return result
 
+                def note(name, summary):
+                    queue.put_nowait({"tool": name, "ok": True, "summary": summary})
+
+                call.note = note
                 try:
                     async with asyncio.timeout(540 if turn.patient else 120):
                         reply = await handle(turn, call, usage, session, account, state)
@@ -237,7 +436,7 @@ async def chat(token, turn):
                     {
                         "message": reply.text,
                         "result": reply.result.model_dump() if reply.result else None,
-                        **reply.model_dump(exclude={"text", "result"}),
+                        **reply.model_dump(exclude={"text", "result", "kind", "facts"}),
                         "usage": usage,
                     }
                 )

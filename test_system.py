@@ -242,9 +242,9 @@ class System(unittest.TestCase):
         e, _ = turn(self.c, "checkout")
         result, _ = turn(self.c, "yes", e["result"]["confirmation_id"])
         self.assertEqual(result["result"]["order"]["status"], "PLACED")
-        self.assertEqual(
-            turn(self.c, "cancel order")[0]["result"]["order"]["status"], "CANCELLED"
-        )
+        asked, _ = turn(self.c, "cancel order")
+        self.assertEqual(asked["result"]["order"]["status"], "PLACED")
+        self.assertEqual(turn(self.c, "yes")[0]["result"]["order"]["status"], "CANCELLED")
 
     def test_no_implicit_order(self):
         e, _ = turn(self.c, "order dosa")
@@ -320,6 +320,6 @@ class System(unittest.TestCase):
 
     def test_explicit_exclusion(self):
         event, _ = turn(self.c, "vegetarian dinner without dairy, surprise me")
-        self.assertNotIn("dairy", event["result"]["items"][0]["allergens"])
+        self.assertNotIn("dairy", dishes[event["offers"][0]["dish_id"]]["allergens"])
         event, trace = turn(self.c, "dosa without sesame")
         self.assertNotIn("add_to_cart", trace)

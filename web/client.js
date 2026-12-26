@@ -4,6 +4,8 @@ const initial = {
   budget: 500,
   allergens: [],
   address: "City centre",
+  // These two are defaults, not facts, so Genie asks before it relies on them.
+  unsure: ["diet", "city"],
 };
 // First visit: sign in, create an account or choose guest mode on the login page.
 const entered = sessionStorage.token || sessionStorage.guest;
@@ -19,7 +21,8 @@ let token = sessionStorage.token,
   pending = null,
   payment = "upi",
   busy = false,
-  voice = false,
+  aloud = false,
+  heard = "",
   areas = {},
   watch;
 
@@ -82,7 +85,7 @@ async function refresh() {
   $("account").textContent = sessionStorage.member ? "Sign out" : "Sign in";
   $("who").textContent = sessionStorage.member || "Guest";
   $("summary").textContent = [
-    DIETS[profile.diet] || profile.diet,
+    profile.unsure?.includes("diet") ? "Diet not set" : DIETS[profile.diet] || profile.diet,
     rupees(profile.budget) + " budget",
     ...profile.allergens.map((a) => "No " + words(a)),
   ].join(" · ");
@@ -132,7 +135,14 @@ function drawCarts() {
     const row = node($("items"), "div", "", "row line");
     node(row, "strong", i.quantity + " × " + i.name);
     node(row, "span", rupees(i.price * i.quantity), "amount");
-    stepper($("items"), i, cart.number);
+    const tools = node($("items"), "div", "", "row");
+    stepper(tools, i, cart.number);
+    if (cart.group?.friends.length) {
+      const on = cart.group.shared.includes(i.id);
+      const split = button(tools, on ? "Split ✓" : "Split", "btn", groupAct(cart, "/shared", { dish_id: i.id, on: !on }, "PUT"));
+      split.ariaLabel = `Split ${i.name} with everyone`;
+      split.setAttribute("aria-pressed", on);
+    }
   }
   drawGroup(cart);
   const { max_price: cap, exclude = [], avoid = [] } = cart.limits;
@@ -152,6 +162,15 @@ function drawCarts() {
 
 // Group orders. Friends change the cart from their own page, so this one looks for news.
 
+const groupAct = (cart, path, body, method) => async () => {
+  try {
+    carts = (await json(`group/${cart.number}${path}`, body, method)).carts;
+    stale();
+    drawCarts();
+  } catch (e) {
+    $("cart-error").textContent = e.message;
+  }
+};
 function drawGroup(cart) {
   const box = $("group");
   box.replaceChildren();
@@ -162,18 +181,10 @@ function drawGroup(cart) {
     return;
   }
   const { friends, open } = cart.group;
-  const act = (path, body, method) => async () => {
-    try {
-      carts = (await json(`group/${cart.number}${path}`, body, method)).carts;
-      stale();
-      drawCarts();
-    } catch (e) {
-      $("cart-error").textContent = e.message;
-    }
-  };
+  const act = (...args) => groupAct(cart, ...args);
   const head = node(box, "div", "", "row");
   node(head, "h3", "Group order");
-  button(head, "Share link", "btn", () => openGroup(cart.restaurant_id));
+  if (cart.group.link) button(head, "Share link", "btn", () => openGroup(cart.restaurant_id));
   if (!friends.length) node(box, "p", "No friends have joined yet.");
   for (const f of friends) {
     const row = node(box, "div", "", "row friend");
@@ -188,6 +199,15 @@ function drawGroup(cart) {
       node(line, "span", rupees(i.price * i.quantity), "amount");
     }
     if (!f.items.length) node(box, "p", "Nothing added yet.");
+  }
+  if (friends.length) {
+    node(box, "h3", "Who owes what");
+    for (const [name, owes] of [["You", cart.group.you_owe], ...friends.map((f) => [f.name, f.owes])]) {
+      const row = node(box, "div", "", "row friend-line");
+      node(row, "span", name);
+      node(row, "span", rupees(owes), "amount");
+    }
+    node(box, "p", "For your own reckoning. One person pays the demo order.", "facts");
   }
   if (!open) node(box, "p", "Friends can't join or change anything now.");
   const foot = node(box, "div", "", "row");
@@ -454,6 +474,7 @@ function payCard(r, again) {
   node(total, "span", "Total");
   node(total, "span", rupees(r.total), "amount");
   node(box, "p", `Delivered to ${r.address}`, "facts");
+  if (r.delivery_note) node(box, "p", `Your note: ${r.delivery_note}`, "facts");
   const ways = node(box, "fieldset", "", "ways");
   node(ways, "legend", "Pay with (demo, no money is taken)");
   for (const [key, name] of Object.entries(PAY)) {
@@ -549,6 +570,12 @@ function noteTurn(question, answer) {
 }
 async function ask(text) {
   if (busy || !text.trim()) return;
+  hush();
+  if (/^(?:please )?(?:read|say) (?:that|it|this)(?: out)?(?: loud| aloud)?[.!]?$/i.test(text.trim())) {
+    $("text").value = "";
+    message(text, "bubble me");
+    return speak() || message(heard ? "This browser can't read aloud." : "There's nothing to read out yet.");
+  }
   busy = true;
   const held = ticket;
   $("text").value = "";
@@ -632,8 +659,8 @@ async function finish(e, text, used, trace, answer) {
     await refresh();
     openGroup(current().restaurant_id);
   }
-  if (voice && window.speechSynthesis)
-    speechSynthesis.speak(new SpeechSynthesisUtterance(answer.textContent));
+  heard = spoken(e);
+  if (aloud) speak();
 }
 $("compose").onsubmit = (e) => {
   e.preventDefault();
@@ -756,6 +783,9 @@ async function openMemory() {
   $("diet").value = profile.diet;
   $("budget").value = profile.budget;
   choices($("mine"), profile.allergens);
+  $("use-history").checked = !data.wishes.quiet;
+  $("plain").checked = !!data.wishes.plain;
+  $("spice").value = data.wishes.spice || "";
   $("taste").textContent = data.taste.orders
     ? `From your last orders: you like ${data.taste.cuisines.join(", ")}, and often pick ${data.taste.dishes.join(", ")}. I use this to order suggestions.`
     : "After your first order I also learn which cuisines and dishes you like.";
@@ -787,13 +817,16 @@ function editPerson(p) {
   choices($("theirs"), p.allergens);
   if (p.name) $("person-name").focus();
 }
+$("use-history").onchange = (e) => json("wishes", { quiet: !e.target.checked }, "PUT");
+$("plain").onchange = (e) => json("wishes", { plain: e.target.checked }, "PUT");
+$("spice").onchange = (e) => json("wishes", { spice: e.target.value }, "PUT");
 $("edit").onclick = openMemory;
 $("details").onsubmit = async (e) => {
   e.preventDefault();
   try {
     const { removed } = await json(
       "profile",
-      { ...profile, diet: $("diet").value, budget: +$("budget").value, allergens: ticked($("mine")) },
+      { ...profile, diet: $("diet").value, budget: +$("budget").value, allergens: ticked($("mine")), unsure: (profile.unsure || []).filter((x) => x !== "diet") },
       "PUT",
     );
     profile = await json("profile");
@@ -831,21 +864,130 @@ $("account").onclick = async () => {
   sessionStorage.clear();
   location.href = "/login";
 };
+
+// Voice. Speech only ever fills the message box. Sending is always a separate press.
+
 const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+const WAIT = "I'll wait for a clear confirmation. Use the button on the order when you're ready.";
+const COUNTS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
+const MIC_HELP = {
+  "not-allowed": "Microphone access is off. You can type here.",
+  "service-not-allowed": "Microphone access is off. You can type here.",
+  "no-speech": "I didn't hear anything. Try again, or type here.",
+};
+let listening = null;
+
+function countIn(text) {
+  const word = text.toLowerCase().match(new RegExp(`\\b(?:\\d+|${COUNTS.join("|")})\\b`))?.[0];
+  return word === undefined ? null : COUNTS.includes(word) ? COUNTS.indexOf(word) : +word;
+}
+function hear(ways) {
+  const [{ transcript, confidence }] = ways;
+  const text = transcript.trim();
+  if (!text) return MIC_HELP["no-speech"];
+  // A half-heard "yeah… wait" beside an open checkout is not an answer.
+  if (ticket && /^(?:yes|yeah|yep|ok|okay|sure|haan)\b/i.test(text) && !/^(?:yes|haan|place (?:the )?order)[.!]?$/i.test(text))
+    return WAIT;
+  const said = new Map(ways.map((w) => [countIn(w.transcript), w.transcript.trim()]));
+  said.delete(null);
+  if (said.size > 1) {
+    const options = [...said].slice(0, 3);
+    const names = options.map(([n]) => COUNTS[n] || n);
+    message(`Did you mean ${names.join(" or ")}? Nothing has been added.`);
+    suggestions([]);
+    const box = node($("feed"), "div", "", "chips replies");
+    options.forEach(([, words], i) =>
+      button(box, names[i], "chip", () => {
+        box.remove();
+        draft(words);
+        $("activity").textContent = "Check what I heard, then press send.";
+      }),
+    );
+    scrollFeed();
+    return "Choose the number I should use.";
+  }
+  draft(text);
+  const n = countIn(text);
+  if (n > 5 && confidence > 0 && confidence < 0.7)
+    return `I heard ${COUNTS[n] || n}, but I'm not sure. Check the number, then press send.`;
+  return "Check what I heard, then press send.";
+}
+function draft(text) {
+  const kept = $("text").value.trim();
+  $("text").value = (kept ? kept + " " : "") + text;
+  $("text").focus();
+}
 $("mic").hidden = !Recognition;
 $("mic").onclick = () => {
-  const rec = new Recognition();
+  if (listening) return listening.stop();
+  hush();
+  const rec = (listening = new Recognition());
+  let said = "";
   rec.lang = "en-IN";
-  voice = true;
+  rec.maxAlternatives = 3;
   rec.onresult = (e) => {
-    $("text").value = e.results[0][0].transcript;
+    const last = e.results[e.results.length - 1];
+    if (last.isFinal === false) {
+      if (ticket) said = WAIT;
+      return;
+    }
+    aloud = true;
+    said = hear([...last]);
+  };
+  rec.onerror = (e) => {
+    said = MIC_HELP[e.error] || "I couldn't hear that. You can type here.";
     $("text").focus();
   };
   rec.onend = () => {
-    $("activity").textContent = "Check what I heard, then press send.";
+    listening = null;
+    $("mic").setAttribute("aria-pressed", false);
+    $("activity").textContent = said || MIC_HELP["no-speech"];
   };
-  rec.start();
-  $("activity").textContent = "Listening…";
+  try {
+    rec.start();
+    $("mic").setAttribute("aria-pressed", true);
+    $("activity").textContent = "Listening… Press the microphone again to stop.";
+  } catch {
+    rec.onerror({});
+    rec.onend();
+  }
+};
+// What is said aloud is short, and leaves out the address and every order number.
+function spoken(e) {
+  const r = e.result;
+  if (ticket)
+    return `${r.items.map((i) => `${i.quantity} ${i.name}`).join(", ")} from ${r.items[0].restaurant}. Total ${r.total} rupees. Please check the order on screen before you confirm.`;
+  if (r?.order) return `Order placed with ${r.order.items[0].restaurant}. Total ${r.order.total} rupees.`;
+  const shown = e.cards.filter((c) => c.dish).slice(0, 2);
+  const found = shown.map((c) => `${c.dish.name} from ${c.restaurant}, ₹${c.dish.price}, ${c.dish.eta ?? c.eta} minutes`);
+  return [...found, e.lead || e.message]
+    .join(". ")
+    .replaceAll(profile.address, "your address")
+    .replace(/\b[0-9a-f]{12,}\b/g, "")
+    .replace(/₹(\d+(?:,\d+)*(?:\.\d+)?)/g, "$1 rupees")
+    .split("\n")
+    .slice(0, 4)
+    .join(". ")
+    .slice(0, 260);
+}
+function speak() {
+  if (!heard || !window.speechSynthesis) return false;
+  speechSynthesis.cancel();
+  const words = new SpeechSynthesisUtterance(heard);
+  words.lang = "en-IN";
+  words.onend = words.onerror = () => ($("hush").hidden = true);
+  $("hush").hidden = false;
+  speechSynthesis.speak(words);
+  return true;
+}
+function hush() {
+  window.speechSynthesis?.cancel();
+  $("hush").hidden = true;
+}
+// Stopping also turns reading off until the microphone is used again.
+$("hush").onclick = () => {
+  aloud = false;
+  hush();
 };
 (async () => {
   if (!entered) return;

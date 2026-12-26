@@ -89,6 +89,8 @@ class Profile(BaseModel):
     address: str = Field(default="City centre", min_length=1, max_length=250)
     lat: float | None = Field(None, ge=-90, le=90)
     lng: float | None = Field(None, ge=-180, le=180)
+    # What a new guest has not said yet. The stored value is only a safe default until then.
+    unsure: list[Literal["diet", "city"]] = []
 
     @field_validator("diet", mode="before")
     @classmethod
@@ -201,6 +203,8 @@ class Order(BaseModel):
     people: list[str] = []
     payment_method: Payment = "cod"
     payment_status: str = "SIMULATED"
+    delivery_note: str = ""
+    placed_at: float = 0
 
 
 class CartSummary(BaseModel):
@@ -228,6 +232,7 @@ class Result(BaseModel):
     needs_extra_confirmation: bool = False
     extra_confirmation_reasons: list[str] = []
     address: str | None = None
+    delivery_note: str = ""
     order: Order | None = None
     cart: int | None = None
     people: list[str] = []
@@ -313,10 +318,17 @@ def place(p, r):
     )
 
 
+def in_stock(d):
+    """The supplied data has no stock field, so every dish counts as available without one."""
+    return d.get("in_stock", True)
+
+
 def check(p, d):
     r = restaurants[d["restaurant_id"]]
     if not r["is_open"]:
         raise PolicyError(f"{r['name']} is closed and cannot take orders.")
+    if not in_stock(d):
+        raise PolicyError(f"{d['name']} is sold out at {r['name']}.")
     if r["city"] != p.city:
         raise PolicyError(f"{r['name']} does not deliver to {p.city}.")
     if not allowed(d, p.diet, p.allergens):
@@ -328,6 +340,7 @@ def menu(p, restaurant_id):
     if not r:
         raise PolicyError("Unknown restaurant.")
     offered = [d for d in dishes.values() if d["restaurant_id"] == restaurant_id]
+    offered = [d for d in offered if in_stock(d)]
     safe = [item(d, p) for d in offered if allowed(d, p.diet, p.allergens)]
     notes = []
     if len(safe) < len(offered):
@@ -342,9 +355,9 @@ def menu(p, restaurant_id):
 
 
 SORTS = {
-    "rating": lambda i: (-i.rating, i.eta, i.price),
-    "price": lambda i: (i.price, -i.rating, i.eta),
-    "eta": lambda i: (i.eta, -i.rating, i.price),
+    "rating": lambda i: (-i.rating, i.eta, i.price, i.id),
+    "price": lambda i: (i.price, i.eta, -i.rating, i.id),
+    "eta": lambda i: (i.eta, -i.rating, i.price, i.id),
 }
 
 
@@ -375,7 +388,7 @@ def search(
     def matches(by_restaurant):
         for d in dishes.values():
             r = restaurants[d["restaurant_id"]]
-            if r["city"] != p.city or not r["is_open"]:
+            if r["city"] != p.city or not r["is_open"] or not in_stock(d):
                 continue
             if restaurant_id and r["id"] != restaurant_id:
                 continue

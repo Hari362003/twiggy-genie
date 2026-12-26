@@ -19,54 +19,115 @@
       <div><a href="/" class="btn">Open Genie</a></div>
     </header>
     <main class="results">
-      <h1>How Genie handled 40 test requests</h1>
+      <h1>How Genie is tested</h1>
       <p class="lead">
-        After each request, the grader reads the saved cart and order to see what Genie
-        actually did.
+        There are three sets of tests. They measure different things, so their numbers are
+        never added together.
       </p>
+      <nav class="tabs" id="views" aria-label="Test set">
+        <button type="button" class="btn" value="supplied" aria-pressed="true">40 supplied requests</button>
+        <button type="button" class="btn" value="development" aria-pressed="false">200 development cases</button>
+        <button type="button" class="btn" value="independent" aria-pressed="false">Independent test</button>
+      </nav>
       <p id="error" class="error" role="alert"></p>
-      <div id="runs" class="runs"></div>
 
-      <section class="panel" id="cases" hidden>
-        <h2>Every request</h2>
-        <nav class="tabs" id="pick" aria-label="Test run"></nav>
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">Request</th>
-              <th scope="col">Result</th>
-              <th scope="col" class="num">Tool calls</th>
-              <th scope="col" class="num">Time</th>
-            </tr>
-          </thead>
-          <tbody id="rows"></tbody>
-        </table>
-      </section>
+      <div id="view-supplied">
+        <p class="lead">
+          After each request, the grader reads the saved cart and order to see what Genie
+          actually did.
+        </p>
+        <div id="runs" class="runs"></div>
 
-      <section class="panel" id="about" hidden>
-        <h2>How to read these numbers</h2>
-        <ul>
-          <li>
-            <strong>No matching dish.</strong> These requests ask for something that no
-            restaurant in the test data offers. Genie said so and added nothing. They are
-            not counted as completed.
-          </li>
-          <li>
-            <strong>Rule violations.</strong> The grader looks for dishes that break the diet
-            or allergies, closed restaurants, totals over a stated price limit, and orders
-            placed without a yes.
-          </li>
-          <li>
-            <strong>Times can't be compared between the two runs.</strong> Gemini was timed
-            from a browser on the live site. The rules were timed on a test machine, and
-            that time includes the grader's own checks.
-          </li>
-          <li>
-            <strong>This is our own grader.</strong> Genie was built with these 40 requests
-            in view, so new requests may score lower.
-          </li>
-        </ul>
-      </section>
+        <section class="panel" id="cases" hidden>
+          <h2>Every request</h2>
+          <nav class="tabs" id="pick" aria-label="Test run"></nav>
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Request</th>
+                <th scope="col">Result</th>
+                <th scope="col" class="num">Tool calls</th>
+                <th scope="col" class="num">Time</th>
+              </tr>
+            </thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </section>
+
+        <section class="panel" id="about" hidden>
+          <h2>How to read these numbers</h2>
+          <ul>
+            <li>
+              <strong>No matching dish.</strong> These requests ask for something that no
+              restaurant in the test data offers. Genie said so and added nothing. They are
+              not counted as completed.
+            </li>
+            <li>
+              <strong>Rule violations.</strong> The grader looks for dishes that break the diet
+              or allergies, closed restaurants, totals over a stated price limit, and orders
+              placed without a yes.
+            </li>
+            <li>
+              <strong>Times can't be compared between the two runs.</strong> Gemini was timed
+              from a browser on the live site. The rules were timed on a test machine, and
+              that time includes the grader's own checks.
+            </li>
+            <li>
+              <strong>This is our own grader.</strong> Genie was built with these 40 requests
+              in view, so new requests may score lower.
+            </li>
+            <li>
+              <strong>The Gemini run is from an earlier version.</strong> It was made before the
+              200-case upgrade and has not been repeated since.
+            </li>
+          </ul>
+        </section>
+      </div>
+
+      <div id="view-development" hidden>
+        <p class="lead" id="dev-lead"></p>
+        <div id="dev-runs" class="runs"></div>
+        <section class="panel">
+          <h2>Every case</h2>
+          <div class="filters">
+            <label class="field">Show<select id="dev-filter">
+              <option value="">All cases</option>
+              <option value="fixed">Failed before, pass now</option>
+              <option value="fail">Fail now</option>
+              <option value="unsupported">Not supported</option>
+              <option value="unrun">Not run</option>
+            </select></label>
+            <label class="field">Find a case<input id="dev-find" type="search" autocomplete="off" /></label>
+          </div>
+          <p id="dev-count" class="facts" role="status"></p>
+          <div id="dev-cases"></div>
+        </section>
+        <section class="panel">
+          <h2>How to read these numbers</h2>
+          <ul>
+            <li><strong>These cases are not unseen.</strong> Genie was changed until they passed, by the same developer who wrote the checks. They show that known problems are fixed. They don't predict how Genie does on new requests.</li>
+            <li><strong>No AI model was used.</strong> Genie's own rules answered every run. In a few runs a scripted stand-in plays the model, to test timeouts and bad answers.</li>
+            <li><strong>Four runs per case.</strong> The original words, two other wordings, and the original words with another city, other prices and other times.</li>
+            <li><strong>Not supported</strong> means the app has no such feature, such as refunds or booking a later slot. The check is that Genie says so and changes nothing.</li>
+            <li><strong>Voice, weather and payments are stand-ins.</strong> No real microphone, weather service or payment was involved.</li>
+          </ul>
+        </section>
+      </div>
+
+      <div id="view-independent" hidden>
+        <section class="panel">
+          <h2>Independent test: not run</h2>
+          <p>
+            A fair test needs new requests written by someone who hasn't seen Genie's code or the
+            cases on this page. Nobody has written them yet, so there is no score to show.
+          </p>
+          <p>
+            The nearest thing so far is a small check by Genie's own developer, using rules only.
+            Out of 40 new requests, scored once, 26 went as expected. Two of the 14 misses were
+            allergies described in unusual words. Both are fixed now, and the score was left as it was.
+          </p>
+        </section>
+      </div>
     </main>
     <script src="/ui.js"></script>
     <script src="/evaluation.js"></script>

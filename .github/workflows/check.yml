@@ -13,4 +13,5 @@ jobs:
       - run: python -m pip install -r requirements.txt playwright
       - run: python -m playwright install --with-deps chromium
       - run: python verify.py --browser
+      - run: python cases.py --out cases.log
       - run: python -c "import json; r=json.load(open('evaluation.json'))['summary']; assert r['violations']==0 and r['success']>=0.85"

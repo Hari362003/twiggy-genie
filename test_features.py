@@ -49,12 +49,21 @@ class Cards(Base):
                 self.assertEqual(len(chat.offers), len(cards))
 
     def test_specific_requests_fill_the_cart_and_do_not_order(self):
-        for text in ["order a masala dosa", "two idli", "surprise me", "add dosa"]:
+        for text in ["order a masala dosa", "two idli", "add dosa"]:
             with self.subTest(text):
                 chat = self.chat().say(text)
                 self.assertTrue(chat.cart)
                 self.assertFalse(chat.ticket)
                 self.assertNotIn("preview_order", chat.trace)
+
+    def test_a_suggestion_waits_for_a_yes(self):
+        chat = self.chat().say("surprise me")
+        self.assertFalse(chat.cart)
+        self.assertEqual(len(chat.offers), 1)
+        chat.say("add it")
+        self.assertEqual(list(chat.cart), [chat.offers[0]["dish_id"]] if chat.offers else list(chat.cart))
+        self.assertEqual(len(chat.cart), 1)
+        self.assertIsNone(chat.order)
 
     def test_card_then_menu_then_dish(self):
         chat = self.chat().say("show me restaurants")
@@ -144,6 +153,8 @@ class Carts(Base):
         states = lambda: {o["cart"]: o["status"] for o in chat.c.get("/api/orders").json()["orders"]}  # noqa: E731  # fmt: skip
         self.assertNotIn("CANCELLED", states().values())
         chat.say("cancel the order from cart 1")
+        self.assertNotIn("CANCELLED", states().values())
+        chat.say("yes")
         self.assertEqual(states()[1], "CANCELLED")
         self.assertNotEqual(states()[2], "CANCELLED")
 

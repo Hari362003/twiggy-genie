@@ -213,7 +213,15 @@ class Safety(unittest.TestCase):
                     .say("yes")
                     .say(text)
                 )
-                self.assertEqual(chat.order, "CANCELLED")
+                self.assertNotEqual(chat.order, "CANCELLED")  # It asks first.
+                self.assertEqual(chat.say("yes").order, "CANCELLED")
+
+    def test_only_a_clear_yes_cancels(self):
+        for text in ["no", "keep it", "show me dosa", "how do I cancel?"]:
+            with self.subTest(text):
+                chat = self.chat().say("order masala dosa").say("checkout").say("yes")
+                chat.say("cancel my order").say(text).say("yes")
+                self.assertNotEqual(chat.order, "CANCELLED", chat.message)
 
     def test_real_requests_still_work(self):
         dosa = lambda c: [k for k in c if "Dosa" in dishes[k]["name"]]  # noqa: E731

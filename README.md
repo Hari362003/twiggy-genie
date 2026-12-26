@@ -86,9 +86,14 @@ If the provider fails, Genie retries once, then answers with the rules agent and
 
 | Feature | How it works |
 | --- | --- |
-| Restaurant cards | A request for ideas shows up to eight open restaurants with delivery time and a matching dish. A clear request such as **order a masala dosa** goes straight to the cart. |
+| Restaurant cards | A request for ideas shows the best three open restaurants with delivery time and a matching dish. **Show me another** brings the next ones. **Pick something for me** gives one suggestion with a reason, and waits for a yes. A clear request such as **order a masala dosa** goes straight to the cart. |
 | Carts 1 to 5 | One restaurant per cart. A dish from another restaurant opens the next cart. Each cart keeps its own people and stated limits. One cart is placed at a time. |
 | Group orders | Press **Order with friends** in a menu or cart, or say **start a group order**, and share the link. Friends need no account. They enter a name, diet and allergies, then add their own dishes to your cart. See below. |
+| Splitting | Once friends have joined, press **Split** on a dish of yours to share it. The cart shows what each person owes, to the paisa. Someone who can't eat a dish never pays for it. One person still places the demo order. |
+| Meals for a group | Say **we're 4 people, 2 veg 1 jain 1 eats chicken, under 1200 total**. Genie finds one restaurant and one dish per person that fits everyone, or says which limit makes it impossible. |
+| Languages | English, Hinglish, Tamil written in English letters, and basic Hindi and Tamil script. Fixed replies come from templates, so prices and names are never translated. |
+| Weather and time | Suggestions follow the clock and, when the free Open-Meteo service answers, the weather. If it doesn't, Genie says so and goes by the clock. WEATHER=0 turns it off. |
+| Your choices | Under **What Genie remembers** you can stop the use of past orders, ask for short text without cards, and set a spice preference. |
 | Checkout | Items, minutes, total, address, and UPI, card or cash on delivery. The brief does not ask for payments, so the choice is recorded on the order as SIMULATED and no money or card detail is ever requested. |
 | People | Diet and allergies are stored as exact facts for you and for each person you name. A cart for someone else is checked against their profile. A shared cart is checked against everyone in it. |
 | Tastes | Cuisines and dishes from past orders change the order of suggestions. They are never used to decide whether a dish is allowed. This is simple counting, not a trained model. |
@@ -107,7 +112,7 @@ If the provider fails, Genie retries once, then answers with the rules agent and
 
 To try it alone, open the link in a private window.
 
-The microphone appears when the browser provides speech recognition. Speech input uses en-IN, puts the transcript into the composer for review and enables spoken replies where synthesis is available. Browser speech services may process audio remotely. Voice hardware and multilingual accuracy were not tested.
+The microphone appears when the browser provides speech recognition. Speech input uses en-IN and only fills the message box, so you read it before you send it. If it could have heard two different numbers, Genie asks which. A half-heard yes never places an order. Replies are read out after you use the microphone, without the address or order number, and **Stop reading aloud** ends that. **Read that out** repeats the last one. Browser speech services may process audio remotely. The page was tested with faked speech. Real microphones and accents were not.
 
 ## External MCP client
 
@@ -166,6 +171,25 @@ python verify.py --browser
 
 The verifier gives each suite its own temporary server and database and runs four at a time (VERIFY_JOBS changes that). It also evaluates all 40 intents through HTTP chat and real MCP calls. The optional browser run checks desktop and phone sizes. It disables the hosted model during these reproducible tests. Run from the project root. It overwrites evaluation.json and verify.log. For a running server set BASE_URL and run python evaluate.py instead. This creates 40 disposable users on that server.
 
+### The 200 development cases
+
+```powershell
+python cases.py                  # all of them, about a minute
+python cases.py TC-071 TC-138    # some of them, with every turn printed
+```
+
+Each case from the upgrade specification runs four times: the original words, two other wordings, and a changed city, prices and times. Every run gets a new synthetic account, a small synthetic menu and a fixed clock. The five voice cases need Playwright.
+
+| 800 runs, rules only | Before the upgrade | Now |
+| --- | ---: | ---: |
+| Passed | 238 | 760 |
+| Failed | 550 | 0 |
+| Not supported by the app | 12 | 40 |
+
+**These cases are not unseen.** The code was changed until they passed, and the same developer wrote the checks. On 40 other new requests, scored once, 26 went as expected. See UPGRADE_REPORT.md for every case, that second list, and what was not tested. The results are also on /evaluation.
+
+### The 40 supplied requests
+
 <!-- RESULTS -->
 Deterministic agent, all 40 intents, no model. Source: evaluation.json.
 
@@ -180,7 +204,7 @@ Deterministic agent, all 40 intents, no model. Source: evaluation.json.
 | Qualifying dish existed but was not delivered | 0 |
 | Detected constraint violations | 0 |
 | Mean MCP calls per case | 6.0 |
-| Mean local time per case | 483.3 ms |
+| Mean local time per case | 335.8 ms |
 | Model spend | $0 (no model used) |
 <!-- END RESULTS -->
 
@@ -194,7 +218,7 @@ This grader was written for this project. It is not the organizer's hidden test.
 
 ### Real model results
 
-Gemini 3.5 Flash-Lite, the same 40 intents, run on the live site on 25 December 2026. The rules backup was off, but deterministic code still handles some steps, such as checkout and the final yes. Source: evaluation-gemini.json.
+Gemini 3.5 Flash-Lite, the same 40 intents, run on the live site on 25 December 2026, **before the 200-case upgrade**. The upgraded version has not been run with Gemini. The rules backup was off, but deterministic code still handles some steps, such as checkout and the final yes. Source: evaluation-gemini.json.
 
 | Measure | Gemini 3.5 Flash-Lite |
 | --- | ---: |

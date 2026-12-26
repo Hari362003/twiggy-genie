@@ -108,8 +108,11 @@ function draw() {
   $("find").hidden = $("edit").hidden = !open;
   $("rules").textContent = eats(page.me);
 
-  const share = page.mine.reduce((n, i) => n + i.price * i.quantity, 0);
-  $("share").textContent = rupees(share);
+  const own = page.mine.reduce((n, i) => n + i.price * i.quantity, 0);
+  $("share").textContent = rupees(page.share ?? own);
+  $("split").textContent = page.split.length
+    ? `Includes your part of ${page.split.join(" and ")}, split between everyone.`
+    : "";
   $("left").textContent =
     page.left === null ? "" : `${rupees(page.left)} left of the limit ${page.host} set for everyone.`;
   $("mine").replaceChildren();

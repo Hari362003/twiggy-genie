@@ -23,12 +23,16 @@ SPELLINGS = {
     "idly": "idli", "daal": "dal", "wada": "vada", "parantha": "paratha",
     "noodle": "noodles", "murgh": "chicken", "machli": "fish", "chawal": "rice",
     "anda": "egg", "jhinga": "prawn", "manchurian's": "manchurian",
+    "poori": "puri", "momo": "momos",
 }  # fmt: skip
 SIZES = {"large", "regular", "special", "combo", "coastal"}
 # Words from the menu itself, plus common foods we do not sell so that we can say so.
 ABSENT = {
     "pizza", "burger", "pasta", "sushi", "momo", "samosa", "kebab", "sandwich",
     "taco", "shawarma", "kulfi", "icecream", "soup", "naan", "roti", "coffee",
+    "plain", "palak", "malai", "tandoori", "podi", "uttapam", "pongal", "poha", "lassi", "chai",
+    "falafel", "ramen", "korma", "nihari", "haleem", "appam", "puttu", "parotta", "gobi", "bhindi",
+    "rajma", "chapati", "milkshake", "momos", "fries", "salmon", "steak", "tea", "juice", "waffle", "pancake",
 }  # fmt: skip
 VOCAB = (
     {w for d in dishes.values() for w in re.findall(r"[a-z]+", d["name"].lower())}
@@ -65,6 +69,7 @@ class Plan(BaseModel):
     avoid: list[str] = []
     unverifiable: list[str] = []
     max_price: int = 100000
+    strict: bool = False  # "Under 300" means less than 300, so max_price holds 299.
     max_eta: int = 10000
     min_spice: int = 0
     max_spice: int = 5
@@ -88,10 +93,48 @@ def singular(w):
     return w
 
 
+_UNITS = {k: NUMBERS[k] for k in "one two three four five six seven eight nine ten eleven twelve fifteen".split()} | {
+    "a": 1, "thirteen": 13, "fourteen": 14, "sixteen": 16, "seventeen": 17, "eighteen": 18, "nineteen": 19,
+}  # fmt: skip
+_TENS = {w: 10 * n for n, w in enumerate("twenty thirty forty fifty sixty seventy eighty ninety".split(), 2)}
+_ONES = "|".join(w for w in _UNITS if w != "a")
+_TAIL = rf"(?:(?P<tens>{'|'.join(_TENS)})(?:[ -](?P<ones>{_ONES})\b)?|(?P<unit>{_ONES}))"
+_SPOKEN = re.compile(
+    rf"\b(?:(?P<thousands>a|\d+|{_ONES}) thousand\b)?\s*(?:(?P<hundreds>a|\d+|{_ONES}) hundred\b)?(?:\s*(?:and )?{_TAIL}\b)?"
+)
+
+
+def digits(t):
+    """ "Two hundred and fifty" is 250. Left alone, its "two" would be read as a quantity."""
+
+    def value(m):
+        g = m.groupdict()
+        if not (g["thousands"] or g["hundreds"] or g["tens"]):
+            return m[0]
+        n = sum(size * (_UNITS.get(g[k]) or int(g[k])) for k, size in (("thousands", 1000), ("hundreds", 100)) if g[k])
+        n += _TENS.get(g["tens"], 0) + _UNITS.get(g["ones"] or g["unit"], 0)
+        return " " * m[0].startswith(" ") + str(n)
+
+    return _SPOKEN.sub(value, t)
+
+
+# "Nothing above 200" and "don't go over 200" are limits, whatever word carries the "not".
+CEILING = re.compile(
+    r"\b(?:no(?:t|thing)?|never|(?:do|ca|wo|should|must)n't|cannot|dont|cant)(?: [a-z']+){0,3}? (?:above|over|more than|beyond|past|exceed(?:ing)?|cross(?:ing)?|higher than|costlier than)(?= ?(?:₹|rs\.?|inr)? ?\d{2,})"
+    r"|\b(?:i(?:'ve| have)? (?:only )?(?:have|got|only)|(?:my )?(?:limit|cap|max(?:imum)?)(?: is| of)?|keep it (?:within|to)|can (?:only )?spend)(?= (?:only |just )?(?:₹|rs\.?|inr)? ?\d{2,}(?! ?(?:min|people|of us|friends|guests|dish|item)))"
+)
+
+
 def clean(t):
-    t = t.lower().replace("’", "'").replace(",000", "000")
-    t = re.sub(r"\bnon[- ]?veg(?:etarian)?\b", "nonveg", t)
-    t = re.sub(r"\b(?:not|never|no longer) allergic to [a-z ]+", " ", t)
+    t = re.sub(r"(?<=\d),(?=\d{3}\b)", "", t.lower().replace("’", "'"))  # ₹1,500 is one number.
+    t = CEILING.sub("up to", digits(t))
+    t = re.sub(r"\b(\d{2,}) (?:or|and) (?:below|under|lower|less|cheaper)\b", r"\1 or less", t)
+    t = re.sub(r"\b(?:gol ?gapp[ae]s?|gulgappas?|ph?uchkas?|panipuris?)\b", "pani puri", t)
+    t = re.sub(r"\bnon[- ]?veg(?:etarian)?(s?)\b", r"nonveg\1", t)
+    t = re.sub(r"\bnonvegs\b", "nonveg", t)
+    t = re.sub(r"\bice[- ]creams?\b", "icecream", t)
+    t = re.sub(r"\b(?:(?:not|never|no longer) allergic|no allerg(?:y|ies)) to (?:(?!(?:but|however|though|and i)\b)[a-z]+ ?)+", " ", t)
+    t = re.sub(r"\bget rid of\b", "remove", t)
     return re.sub(r"\s+", " ", t).strip()
 
 
@@ -211,10 +254,12 @@ def extract(text):
                 rf"{MONEY}(\d+)\s*(?:rs|rupees|bucks|inr)?\s*(?:ke andar|ke under|se kam|tak|or less|max|budget)\b"
             )
             or cut(r"(?:₹|\brs\.?)\s*(\d+)")
+            or cut(r"\bfor (\d{3,})\b(?! (?:people|of|guests|persons))")
+            or cut(r"\b(\d{3,})(?= (?:each|per (?:person|head|plate))\b)")
             or cut(r"\b(\d+)\s*(?:rs|rupees|bucks|inr)\b")
         )
     if strict:
-        p.max_price = int(strict) - 1
+        p.max_price, p.strict = int(strict) - 1, True
     elif soft:
         p.max_price = int(soft)
 
@@ -261,7 +306,7 @@ def extract(text):
     ):
         p.sort = "price"
     elif re.search(
-        r"\b(?:fast|fastest|quick|quickest|quickly|asap|jaldi|soonest)\b", t
+        r"\b(?:fast|fastest|quick|quickest|quickly|asap|jaldi|soonest|urgent(?:ly)?|in a (?:rush|hurry))\b", t
     ):
         p.sort = "eta"
 
@@ -357,15 +402,17 @@ def full(pattern, t):
 # Placing an order spends money, so approval needs an explicit word. Praise and "ok" do not count.
 EXPLICIT = (
     r"yes|yeah|yep|yup|confirm(?:ed)?|haan?|go ahead|do it|proceed|order it|order that|"
-    r"place (?:it|order|the order|my order)|book it|kar do|karo|kardo|order kar do|mangwa do"
+    r"send it(?: over| through| in)?|go ahead and (?:place|order|book|confirm) (?:it|that|(?:the |my |this )?order)|go for it|"
+    r"place (?:it|(?:(?:the|my|this|that)(?: exact)? )?order)|yes\s+order|book it|kar do|karo|kardo|order kar do|mangwa do"
 )
 SOFT = (
-    r"ok|okay|sure|ji|theek hai|thik hai|please|looks good|sounds good|perfect|great|nice|"
-    r"good|cool|fine|awesome|wow|alright"
+    r"ok|okay|sure|ji|theek hai|thik hai|please|looks good|sounds (?:good|(?:about )?right)|perfect|great|nice|"
+    r"good|cool|fine|awesome|wow|alright|(?:that |it |this )?looks (?:great|nice|perfect|lovely)|amazing|"
+    r"wonderful|excellent|lovely|brilliant|fantastic|superb|that's (?:great|good|perfect|nice)"
 )
 NO = (
-    r"(?:(?:no|nope|nah|nahi|nahin|stop|cancel|never ?mind|not now|wait|rehne do|mat karo|"
-    r"thanks|thank you|please|don't|do not|order it|place it)\s*)+"
+    r"(?:(?:no|nope|nah|nahi|nahin|stop|cancel|never ?mind|not (?:now|yet|today|sure(?: yet)?)|(?:maybe |some other time |not now )?later|maybe|hmm+|umm+|wait|rehne do|mat karo|"
+    r"thanks|thank you|please|leave it|don't|do not|order it|place it)\s*)+"
 )
 
 
@@ -380,6 +427,7 @@ THE = r"(?:(?:my|the|this|that|last|latest|current|whole|entire|mera)\s+)*"
 CANCEL = rf"cancel {THE}order|{THE}order cancel (?:karo|kar do|kardo)"
 CLEAR = (
     rf"(?:clear|empty|reset) {THE}(?:cart|basket|everything|all)|clear|reset|start over|"
+    rf"take (?:it |them |everything )?all out|take everything out|"
     rf"(?:remove|delete) (?:everything|all|sab)(?: from {THE}(?:cart|basket))?"
 )
 
@@ -393,19 +441,20 @@ def commanded(command, t):
 def intent(text):
     """Commands that need no food parsing. Returns None for everything else."""
     t = re.sub(r"\s+", " ", clean(text)).rstrip(".! ")
-    if full(rf"(?:(?:{EXPLICIT}|{SOFT})\s*)+", t) and not full(r"(?:please\s*)+", t):
+    t = re.sub(r"^(?:(?:ok|okay|fine|alright|cool|great|so|now)[ ,]+)+(?=(?:checkout|check out|preview|review|bill|show|view|where|track|what)\b)", "", t)
+    if full(rf"(?:(?:{EXPLICIT}|{SOFT}|now)\b\s*)+", t) and not full(r"(?:please\s*|now\s*)+", t):
         return "yes" if re.search(rf"\b(?:{EXPLICIT})\b", t) else "soft"
-    if full(NO, t) and re.match(r"(?:no|nah|stop|cancel|never|wait|rehne|mat|don't|do not)", t):  # fmt: skip
+    if full(NO, t) and re.match(r"(?:(?:hmm+|umm+|maybe|ok|okay) )*(?:no|nah|stop|cancel|never|wait|rehne|mat|leave|don't|do not|later)", t):  # fmt: skip
         return "no"
     if commanded(CANCEL, t):
         return "cancel_order"
     if re.search(r"\bcancel", t) and re.search(r"\border\b", t):
         return "cancel_help"
-    if full(r"(?:hi|hello|hey|hii+|namaste|good (?:morning|afternoon|evening)|help|genie|there|\s)+", t):  # fmt: skip
+    if full(r"(?:hi|hello|hey|hii+|yo|hiya|namaste|vanakkam|(?:good )?morning|gm|good (?:afternoon|evening)|help|genie|there|again|(?:i'm|im|i am) back|\s)+", t):  # fmt: skip
         return "greet"
     if full(r"(?:thanks|thank you|thx|shukriya|dhanyavaad|so much|a lot|genie|\s)+", t):
         return "thanks"
-    if re.search(r"\b(?:my usual|the usual|repeat (?:my |the )?(?:last )?order|reorder|same as last time|wahi wala)\b", t):  # fmt: skip
+    if re.search(r"\b(?:my usual|the usual|my regular|repeat (?:my |the )?(?:last )?order|reorder|same as last time|(?:same (?:thing|one|order|food|dish)?|what) ?(?:as |that |which )?i (?:had|got|ordered|ate) last time|wahi wala)\b", t):  # fmt: skip
         return "usual"
     if re.search(r"\b(?:track|status|when will my (?:order|food)|where(?:'s| is) my (?:order|food)|order kahan|kahan (?:hai|pahuncha))\b", t):  # fmt: skip
         return "track"
@@ -414,6 +463,8 @@ def intent(text):
     if full(r"(?:please\s*)?(?:preview|checkout|check out|review order|bill)(?: please)?", t):  # fmt: skip
         return "preview"
     if re.search(r"\b(?:cart|basket)\b", t) and not re.search(r"\b(?:add|put)\b", t):
+        return "cart"
+    if re.match(r"what (?:have i|did i) (?:selected?|added?|pick(?:ed)?|chosen?|choose|put in)\b", t):
         return "cart"
     if full(r"(?:what(?:'s| is) )?(?:the |my )?total\??|kitna hua\??", t):
         return "cart"
@@ -538,6 +589,49 @@ def affirmative(text):
     )
 
 
+_WHO = {"me": "I am", "him": "he is", "her": "she is", "them": "they are"}
+_ILL = r"(?:(?:feel|very|really|so|super|a|an|some|bad|badly|get|break|out|in|into|like|to) )*(?:sick|ill|unwell|allergic|rash(?:es)?|hives|itch(?:y|ing)?|reactions?|allerg(?:y|ies)|swell(?:ing)?|vomit(?:ing)?|throw up|stomach ?aches?|anaphyla[a-z]+)"
+_THROAT = re.compile(r"\bmy (?:throat|lips?|tongue|face|mouth|skin) (?:[a-z]+ ){1,4}(?:from|with|after|if i (?:eat|have)|when(?:ever)? i (?:eat|have)|because of) (?:any |eating )?((?:tree )?[a-z]+)\b", re.I)
+_CELIAC = re.compile(r"\b(?:i have|i've got|i am|i'm|i suffer from)(?: a)? (?:celiacs?|coeliacs?)(?: disease)?\b", re.I)
+_ALLERGEN = r"((?:tree )?[a-z]+)"
+CAUSE = re.compile(rf"\b{_ALLERGEN} (?:products? |always |really |just |usually )*(?:(?:makes?|gives?|causes?|sends?) (me|him|her|them|my [a-z]+) {_ILL}|(?:can |could |will |would )?kills? (me|him|her|them|my [a-z]+))\b", re.I)
+TRIGGER = re.compile(rf"\b{_ALLERGEN}\b[^.;!?]{{0,30}}? (?:triggers?|sets off|flares up) my allerg(?:y|ies)\b", re.I)
+BANNED = re.compile(rf"\b{_ALLERGEN} (?:is|are) (?:a |an |strictly |completely |totally )*(?:no[- ]?go|off[- ]limits|dangerous|poison|harmful|not (?:safe|allowed|ok|okay)) for (me|him|her|them|my [a-z]+)\b", re.I)
+EFFECT = re.compile(rf"\b(i|he|she|they|my [a-z]+) (?:always |really |usually |can |will |would )*(?:(?:gets?|have|has|feels?|breaks?) {_ILL}|reacts?(?: very)?(?: badly)?) (?:from|to|with|after|by|if i (?:eat|have)|when(?:ever)? i (?:eat|have))(?: (?:eating|having|any))? {_ALLERGEN}\b", re.I)
+LISTED = re.compile(r"(?<!no )(?<!not )\b(?:my |i have |known )*allerg(?:y|ies|ens?)\s*(?:is|are|include|to|:|-|=)+\s+(?!no\b|none|nothing|nil|na\b)(?=[a-z])|\bi(?:'m| am) (?:very |badly |really |severely |deathly |highly |super |quite )+allergic to\b", re.I)
+PAIRED = re.compile(r"\b(?:i have|i've|i've got|i got|having) (?:an? )?(?:bad |severe |serious |strong )*((?:(?:tree )?[a-z]+(?: ?, ?(?:and )?| and | & ))+(?:tree )?[a-z]+) allerg(?:y|ies)\b", re.I)
+
+
+def plainly(text):
+    """Rewrite the many ways of saying "I'm allergic to X" as that sentence.
+
+    "Dairy makes me sick" and "I break out in hives from peanuts" are the same fact, and missing
+    it is the worst mistake this app can make. Only words that name an allergen count.
+    """
+
+    def cause(m):
+        who_ = (m[2] or m[3]).lower()
+        return f"{_WHO.get(who_, who_ + ' is')} allergic to {m[1]}" if normalize(m[1]) in ALLERGENS else m[0]
+
+    def banned(m):
+        return f"{_WHO.get(m[2].lower(), m[2] + ' is')} allergic to {m[1]}" if normalize(m[1]) in ALLERGENS else m[0]
+
+    def effect(m):
+        subject = {"i": "I am", "they": "they are"}.get(m[1].lower(), m[1] + " is")
+        return f"{subject} allergic to {m[2]}" if normalize(m[2]) in ALLERGENS else m[0]
+
+    def paired(m):
+        named = re.split(r"\s*(?:,|&|\band\b)\s*", m[1].lower())
+        return f"I am allergic to {m[1]}" if all(normalize(w) in ALLERGENS for w in named if w) else m[0]
+
+    text = text.replace("’", "'")
+    text = _CELIAC.sub("I am allergic to gluten", text)
+    text = TRIGGER.sub(lambda m: f"I am allergic to {m[1]}" if normalize(m[1]) in ALLERGENS else m[0], text)
+    text = _THROAT.sub(lambda m: f"I am allergic to {m[1]}" if normalize(m[1]) in ALLERGENS else m[0], text)
+    text = PAIRED.sub(paired, LISTED.sub("I am allergic to ", text))
+    return EFFECT.sub(effect, CAUSE.sub(cause, BANNED.sub(banned, text)))
+
+
 def allergies(text):
     """Allergies stated as a fact. Returns (labels, the text without those statements)."""
     t = clean(text)
@@ -549,8 +643,23 @@ def allergies(text):
         exclusions(m[0], p)
     for m in re.finditer(r"\b(?:tree nut|[a-z]+)(?:s?(?: se)? allergy|s? intoleran(?:t|ce))\b", t):  # fmt: skip
         exclusions(m[0], p)
+    bare = r"\b(?:i'm|i am|im) (?:[a-z]+ly |very )?allergic\b(?: to (?:it|that|this|them|those|these|all of (?:it|them))\b)?(?! to)"
+    if re.search(bare, t):  # "No peanuts, I'm allergic."
+        rest = re.sub(bare, " ", t)
+        exclusions(rest, p)
+        p.unverifiable.clear()
+        if not p.exclude:  # "Dairy is a problem, I'm allergic." It names what it is about.
+            p.exclude = [a for a in map(normalize, re.findall(r"tree nuts?|[a-z]+", rest)) if a in ALLERGENS]
     rest = exclusions(rest, Plan())
     return sorted(set(p.exclude)), rest
+
+
+# "Only veg today" is meant for the whole conversation. "A veg dish" describes one dish.
+VEGAN = re.compile(r"\bvegan\b")
+FIRM = re.compile(
+    r"\bvegan here\b|\bi(?:'m| am) (?:a |an )?(?:pure |strict |strictly )?(?:veg|vegetarian|jain|vegan)\b|\b(?:only|just|strictly) (?:veg|vegetarian|jain)\b(?! [a-z]*(?:biryani|dosa|rice|noodles))|"
+    r"\b(?:veg|vegetarian|jain) only\b|\b(?:no|not|nothing) (?:too )?spicy(?: food)?(?: for me)?(?: today| tonight| please)*$|\bmild (?:food |only )?(?:today|tonight)\b"
+)
 
 
 # Words that ask Genie to put something in the cart, as opposed to looking around.
@@ -568,6 +677,8 @@ def choosing(text):
         return False
     if split_dishes(text)[0] == "and":
         return False
+    if p.sort != "rating":  # "Fastest dosa, please" asks which one that is.
+        t = re.sub(r"\bplease\b", " ", t)
     return not (p.query and re.search(BUY, t))
 
 
@@ -774,6 +885,7 @@ MOVE = (
     r"(?:change|set|update|switch|move|shift)(?: (?:my|the))?(?: (?:delivery|current))? (?:location|address|city|place|area)(?: (?:to|as))?|"
     r"my (?:(?:new|current|delivery) )*(?:location|address|city|area) is(?: now)?|"
     r"i(?:'m| am| am now|'m now)(?: (?:now|currently|staying|sitting|at present))* (?:in|at|near)|"
+    r"^(?:but |so |and )?now (?:in|at)(?= [a-z]+\b)|"
     r"i(?:'ve| have)? (?:just )?(?:moved|shifted|reached|come|gone) (?:to|in)|"
     r"(?:take me|go|going|switch|i'm|i am) back (?:to|in)|"
     r"i (?:live|stay|work) (?:in|at|near))"
@@ -789,7 +901,7 @@ def destination(text, saved):
     if not m or re.search(NO_MOVE, text[: m.start()], re.I):
         return None
     tail = re.match(
-        r".*?(?=[;!?]|\.(?!\d)|$|(?:,| and| then| but| so)(?: and| then| so)? (?:order|add|get|show|find|i|please|give|make|send|what|which)\b)",
+        r".*?(?=[;!?]|\.(?!\d)|$|(?:,| and| then| but| so)(?: and| then| so)? (?:order|add|get|show|find|i|please|give|make|send|what|which|any|suggest|pick|dinner|lunch|breakfast|snacks?)\b)",
         text[m.end() :],
     )[0]
     rest = tidy(text[: m.start()] + " " + text[m.end() + len(tail) :])
