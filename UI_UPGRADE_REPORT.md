@@ -114,7 +114,7 @@ The colours, fonts, logo and the eight MCP tools with their inputs are unchanged
 
 The cause: "change X to Y" was always read as a swap to another dish, and only the first number of a message was used. The same check with 50 more wordings showed worse: some, such as "I only want one dosa in my order", put a dosa in a new cart. Now a message with "my order" and a dish or number is always about that order. If a dish is named that is already there, only its number changes. If the order has more dishes, Genie asks whether they stay. An answer such as "one" or "the mild one" finishes the change. Two changes in one message work too. Carts had the same fault and use the same reading now.
 
-Tests 37 to 40 in test_ux.py cover this. It was also run on the supplied menus: 108 changes in all open Bengaluru restaurants, all correct. Changes are read by the rules, so they need no model. The Gemini score above is from the version before this fix.
+Tests 37 to 40 in test_ux.py cover this. It was also run on the supplied menus: 108 changes in all open Bengaluru restaurants, all correct. Changes are read by the rules, so they need no model. The fix is live since 26 December. Both messages were repeated on the live site with two mild dosas for ₹544: the offer was ₹272. The 40 requests with real Gemini gave 35/40 with 0 violations again.
 
 ## Found and fixed while testing
 
