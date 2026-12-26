@@ -52,7 +52,7 @@ class Turn(BaseModel):
     patient: bool = False  # Evaluation: wait for quota and never use the backup.
     pending: rules.Pending | None = None
     payment: Payment = "cod"
-    offers: list[rules.Offer] = Field(default_factory=list, max_length=8)
+    offers: list[rules.Offer] = Field(default_factory=list, max_length=40)  # A city's restaurants fit.
 
 
 async def handle(turn, call, usage, session, account, state):
@@ -101,7 +101,7 @@ async def handle(turn, call, usage, session, account, state):
         # Repeat the limit the way the user said it: "under ₹300", not "₹299".
         cap = talk.limits.max_price
         reply.text = re.sub(rf"\b(budget of|limit of|over the) ₹{cap}\b", rf"\1 under ₹{cap + 1}", reply.text)
-    if reply.cards and reply.layout != "compare" and (last := memory.get("last")):
+    if reply.cards and not reply.layout and (last := memory.get("last")):
         reply.filters = answers.filters(nlu.Plan(**last["plan"]), (talk or setting.talk).p if talk or setting.talk else account.eater())
     account.keep_state(memory)
     prefs = account.prefs()
@@ -295,6 +295,10 @@ async def respond(talk, name, usage, session):
         return gone
     if name:
         return await talk.command(name)
+    if not turn.confirmation_id and (reply := await answers.onward(talk)):
+        return reply  # Before a model, which would search again and find the same dishes.
+    if nlu.directory(turn.text):
+        return await talk.browse(nlu.clean(turn.text))  # The same list in every mode.
     if not turn.confirmation_id or turn.look:
         # "You choose", "another one" and "sort by price" have one right answer.
         reply = await answers.refine(talk) or await answers.choose(talk)

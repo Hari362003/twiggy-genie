@@ -56,7 +56,7 @@ class Reply(BaseModel):
     payment: Payment | None = None
     kind: str = ""  # What sort of reply this is, so it can be said in another language.
     facts: dict = {}
-    layout: str = ""  # "compare" puts the cards side by side with matching rows.
+    layout: str = ""  # "compare" puts dishes side by side in a table, "places" lists restaurants.
     change: dict | None = None  # A review of a placed order, or its result.
     filters: list[dict] = []  # The limits behind these results, for the chips above them.
 
@@ -338,7 +338,7 @@ class Conversation:
         """Offer restaurants side by side, one best dish each."""
         found = deck.restaurants(
             items, self.account.taste(self.people), first, dish=dish, ranked=ranked,
-            limit=TOP if dish else 8,
+            limit=TOP if dish else len(items),  # A list of restaurants leaves none out.
         )  # fmt: skip
         if dish:
             self.follow(plan or self.limits, [*shown, *(c.dish.id for c in found)], "list")
@@ -349,9 +349,12 @@ class Conversation:
             offers = [Offer(name=c.restaurant, restaurant_id=c.restaurant_id) for c in found]  # fmt: skip
             text = "\n".join(f"{n}. {c.restaurant} · {c.cuisine} · {c.arrives_in} min · {stars(c.rating)}" for n, c in enumerate(found, 1))  # fmt: skip
         ask = "Which one would you like?"
+        if not dish:
+            ask = ""  # The heading says what to do with a restaurant.
         return Reply(
-            text=f"{head}\n{text}\n{ask}",
-            lead=f"{head} {ask}",
+            text=f"{head}\n{text}\n{ask}".strip(),
+            lead=f"{head} {ask}".strip(),
+            layout="" if dish else "places",
             cards=found,
             offers=offers,
             kind="list" if dish else "",
@@ -362,7 +365,7 @@ class Conversation:
         """Remember the last search, so "another one" and "25 minutes is okay" have a meaning."""
         self.state["last"] = {
             "text": plan.query or plan.cuisine or "food", "plan": plan.model_dump(),
-            "shown": list(dict.fromkeys(shown))[-60:], "kind": kind, "failed": failed,
+            "shown": list(dict.fromkeys(shown))[-300:], "kind": kind, "failed": failed,
         }  # fmt: skip
 
     async def recommend(self, plan, prefer=(), lead="", novel=False, shown=()):
@@ -473,15 +476,21 @@ class Conversation:
             items = await self.find(plan, plan.max_price, limit=500)
         close = exact(plan.query, items)
         items = [i for i in (close or items) if i.id not in shown]
+        if shown and not plan.query:  # Another size of a dish that was just shown is not news.
+            seen = {base(dishes[k]["name"]) for k in shown if k in dishes}
+            items.sort(key=lambda i: base(i.name) in seen)
         if not items:
             if shown:
                 self.follow(plan, shown, "list", failed=True)
-                return Reply(text="Those are all the matches. Shall I relax the price, the time or the dish?", kind="none")
+                return Reply(text="Those are all the matches. Shall I relax the price, the time or the dish?", suggest=["Show all restaurants"], kind="none")
             return await self.conflict(plan)
         how = {"eta": "quickest first", "price": "lowest price first", "rating": "best rated first"}[plan.sort]
         what = f"{plan.query} options" if plan.query else "options"
         head = f"{'More' if shown else 'Here are'} {what}, {how}."
-        return self.present(items, head, ranked=plan.sort != "rating", first=first, plan=plan, shown=shown)
+        reply = self.present(items, head, ranked=plan.sort != "rating", first=first, plan=plan, shown=shown)
+        if len({i.id for i in items}) > len(reply.cards):
+            reply.suggest = ["Show more dishes", "Show all restaurants"]
+        return reply
 
     async def menu(self, restaurant_id):
         r = await self.call("get_menu", restaurant_id=restaurant_id)
@@ -876,7 +885,7 @@ class Conversation:
                 return await self.menu(r.restaurants[0].id)
         cart = await self.call("view_cart")
         first = cart.items[0].restaurant_id if cart.items else ""
-        listing = not plan.query and re.search(r"\brestaurants?\b|\bopen\b|\bplaces\b", t)  # fmt: skip
+        listing = not plan.query and (nlu.directory(t) or re.search(r"\brestaurants?\b|\bopen\b|\bplaces\b", t))  # fmt: skip
         if listing:  # "Kitchen" and "house" are part of names, not dishes.
             plan.max_eta = min(plan.max_eta, 10000)
         ranked = plan.sort != "rating"
@@ -892,19 +901,29 @@ class Conversation:
             lead = (
                 f"{count}{what}{' in ' + self.p.city if plan.max_eta == 10000 else ''}."
             )
-            most = 8 if listing else TOP
-            if n > most:
-                lead += f" Here are the best {most}."
-            if not listing:
-                close = exact(plan.query, items)
-                if plan.query and not close and plan.max_eta < 10000:
-                    later = plan.model_copy(update={"max_eta": 10000, "sort": "eta"})
-                    if late := exact(plan.query, await self.find(later, cap, limit=500)):
-                        lead = f"{late[0].name} takes about {late[0].arrives_in} min from {late[0].restaurant}. A close one arrives in time. Would you keep the exact dish or the time?"
-                elif plan.query and not close:
-                    lead = f"There's no {plan.query} by exactly that name near you right now. The closest:"
-                items = close or items
-            return self.present(items, lead, not listing, ranked, first, plan)
+            if listing:
+                if not ranked:
+                    items.sort(key=lambda i: -(i.restaurant_rating or 0))
+                kept = f", for dishes {'' if plan.strict else 'up to '}{cap_words(plan)}" if plan.max_price < NO_CAP else ""
+                open_now = "1 restaurant is" if n == 1 else f"{n} restaurants are"
+                soon = f" and can deliver within {plan.max_eta} min" if plan.max_eta < 10000 else ""
+                kind = f" for {plan.cuisine}" if plan.cuisine else ""
+                lead = f"{open_now} open in {self.p.city}{kind}{soon}{kept}. Pick one to see its menu."
+                return self.present(items, lead, False, ranked, first, plan)
+            if n > TOP:
+                lead += f" Here are the best {TOP}."
+            close = exact(plan.query, items)
+            if plan.query and not close and plan.max_eta < 10000:
+                later = plan.model_copy(update={"max_eta": 10000, "sort": "eta"})
+                if late := exact(plan.query, await self.find(later, cap, limit=500)):
+                    lead = f"{late[0].name} takes about {late[0].arrives_in} min from {late[0].restaurant}. A close one arrives in time. Would you keep the exact dish or the time?"
+            elif plan.query and not close:
+                lead = f"There's no {plan.query} by exactly that name near you right now. The closest:"
+            items = close or items
+            reply = self.present(items, lead, True, ranked, first, plan)
+            if n > TOP:
+                reply.suggest = ["Show more dishes", "Show all restaurants"]
+            return reply
         if plan.max_eta < 10000 and plan.max_price < NO_CAP and not listing:
             return await self.conflict(plan)
         return await self.slower(plan, cap) or await self.alternative(

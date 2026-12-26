@@ -917,6 +917,54 @@ DELEGATE = re.compile(
 ANOTHER = re.compile(r"^(?:(?:no|nah|hmm|ok|okay|please)[ ,]+)*(?:show me |give me |find me |pick |suggest |try )?(?:another(?: one| option| dish)?|a different one|something else|a different (?:dish|option)|next(?: one)?|not (?:that|this)(?: one)?|show more|more options|others?)(?: please)?$")
 
 
+# "Show me more dishes", "what else is there", "aur dikhao". Every word has to belong to the request.
+MORE = {"more", "other", "others", "another", "different", "else", "next", "additional", "aur", "inum", "innum", "vera"}
+FOODS = {"dish", "dishes", "option", "options", "item", "items", "food", "foods", "choice", "choices", "suggestions", "results", "ones", "picks", "recommendations"}
+ASKING = {"show", "see", "view", "list", "find", "what", "what's", "any", "anything", "something", "dikhao", "dikha", "batao", "kaattu", "kaatu", "kaaminga"}
+SMALL = set("some few the me give get please pls can could you i we want need to like would is are there do have got now also and ok okay no nah hmm a one kuch bhi do how about of let 'd".split())
+KIND = re.compile(r"\b(?:more|other|different|another)\b")
+
+
+def more(t):
+    """The user wants dishes that were not shown yet. "One more" and "add more" are about the cart."""
+    words = set(re.findall(r"[a-z']+", t))
+    if not words & MORE or nlu.NEGATED.search(t) or not words <= MORE | FOODS | ASKING | SMALL:
+        return False
+    if words & FOODS or words & ASKING:
+        return True
+    return words <= {"more", "please", "next", "others", "give", "me", "some", "ok", "okay"}
+
+
+async def onward(talk):
+    """The next dishes for the last search. Those already shown never come back."""
+    t = nlu.clean(talk.turn.text).strip(" .!?")
+    last = talk.state.get("last")
+    if more(t):
+        if last:
+            if not talk.turn.offers and talk.account.holding() and not set(re.findall(r"[a-z]+", t)) & (FOODS | ASKING):
+                return None  # With a full cart and no list open, "more" can mean a portion.
+            return await talk.next_one({**last, "kind": "list"} if set(t.split()) & {"dishes", "options", "items", "choices"} else last)
+        return await talk.browse("show me options")
+    # "More dosa", "show me more spicy dishes": the same limits, with one thing named again.
+    said = nlu.extract(t)
+    if not last or not KIND.search(t) or said.restaurant_name or not re.match(r"(?:please |ok(?:ay)? |can you |could you |any |some |show |give |find |see |me |i want |i need )*(?:more|other|different|another)\b", t):
+        return None
+    if REFINE.match(t) or nlu.NEGATED.search(t) or not (said.query or said.cuisine or said.diet or said.min_spice or said.max_spice < 5):
+        return None
+    if not talk.turn.offers and talk.account.holding():
+        return None
+    plan = nlu.Plan(**last["plan"])
+    if said.query or said.cuisine:
+        plan.query, plan.cuisine = said.query, said.cuisine
+    plan.diet = said.diet or plan.diet
+    if said.min_spice or said.max_spice < 5:
+        plan.min_spice, plan.max_spice = said.min_spice, said.max_spice
+    plan.max_price = min(plan.max_price, said.max_price)
+    plan.max_eta = min(plan.max_eta, said.max_eta)
+    plan.clarify = False
+    return await talk.listing(plan, shown=last["shown"])
+
+
 def delegated(t):
     """The user leaves the choice to Genie. "Order anything" is an order, not a question."""
     if re.search(r"^(?:please )?(?:order|add|buy)\b", t) or nlu.NEGATED.search(t):

@@ -22,7 +22,7 @@ if "--browser" in sys.argv:
     JOBS["browser evaluation"] = ["browser_test.py", "evaluation"]
     # The acceptance tests of the interface start their own app, with a clock they can move.
     for n in range(4):
-        JOBS[f"ux part {n + 1}"] = ["-m", "unittest", "-v", *(a for i in range(n + 1, 33, 4) for a in ("-k", f"test_{i:02}_")), "test_ux"]
+        JOBS[f"ux part {n + 1}"] = ["-m", "unittest", "-v", *(a for i in range(n + 1, 37, 4) for a in ("-k", f"test_{i:02}_")), "test_ux"]
 
 if picked := [a for a in sys.argv[1:] if not a.startswith("-")]:
     JOBS = {k: v for k, v in JOBS.items() if any(p in k for p in picked)}

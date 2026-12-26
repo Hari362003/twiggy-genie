@@ -616,6 +616,19 @@ function shelf(parent, cards, label) {
   new ResizeObserver(show).observe(row);
   return box;
 }
+/* Every restaurant that is open, as a list to read down. A press opens the menu. */
+function placeList(parent, cards) {
+  const list = node(parent, "ul", "", "places");
+  list.setAttribute("aria-label", "Open restaurants");
+  for (const c of cards) {
+    const open = button(node(list, "li"), "", "eatery", () => openMenu(c.restaurant_id));
+    const rated = rating(c.rating, c.rating_count);
+    node(open, "strong", c.restaurant);
+    if (c.tag) node(open, "span", c.tag, "tag");
+    node(open, "span", [c.cuisine, rated && "Restaurant " + rated].filter(Boolean).join(" · "), "card-facts");
+    node(open, "span", `Earliest est. ${c.arrives_in} min · From ${rupees(c.price_from)}`, "card-facts");
+  }
+}
 /* Two or three dishes with the same facts in the same rows, so they can be read across. */
 function comparison(parent, cards) {
   const table = node(parent, "table", "", "compare");
@@ -992,7 +1005,9 @@ async function finish(e, text, steps, answer) {
   }
   if (e.cards.length) {
     if (e.filters.length) drawFilters($("feed"), e.filters);
-    e.layout === "compare" ? comparison($("feed"), e.cards) : shelf($("feed"), e.cards, e.cards[0].dish ? "Dishes that match" : "Restaurants that match");
+    if (e.layout === "compare") comparison($("feed"), e.cards);
+    else if (e.layout === "places") placeList($("feed"), e.cards);
+    else shelf($("feed"), e.cards, e.cards[0].dish ? "Dishes that match" : "Restaurants that match");
   }
   if (ticket) changing ? changeCard(e.change) : payCard(e.result, e.result.ok === false);
   drawSteps($("feed"), steps, e.usage);

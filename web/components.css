@@ -1101,3 +1101,40 @@
   font: 400 16px/1.4 var(--font-body);
   resize: vertical;
 }
+
+/* Restaurants to choose from, two in a row when there is room. */
+.places {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: var(--space-2);
+  align-self: stretch;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.eatery {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  height: 100%;
+  padding: 10px 14px;
+  border: 1.5px solid var(--steel-300);
+  border-radius: 14px;
+  background: var(--rice);
+  color: var(--ink);
+  font: 400 16px/1.4 var(--font-body);
+  text-align: left;
+  cursor: pointer;
+}
+.eatery strong::after {
+  content: " ›";
+  color: var(--brinjal);
+}
+.eatery:hover {
+  border-color: var(--brinjal);
+  background: var(--brinjal-100);
+}
+.eatery .tag {
+  position: static;
+}

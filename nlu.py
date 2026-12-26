@@ -395,6 +395,36 @@ def vague(text):
     return bool(words) and extract(text).clarify and set(words) <= VAGUE
 
 
+# "Show me the menu" without a restaurant's name, and "which restaurants are open".
+MENU_WORDS = set(
+    "show me the a full whole entire complete all menu menus menucard card please pls can could may i we see view want "
+    "to give what what's whats is on in open your you let have look at get send dikhao dikha do kya hai food "
+    "bhejo batao kaattu kaatu list browse check today today's for now ok okay hi hello genie".split()
+)
+PLACE = r"\b(?:restaurants|restaurents|resturants|restaurant|resturant|hotels|eateries|places|outlets|food joints)\b"
+WHICH_PLACES = re.compile(
+    r"\b(?:show|list|which|what|see|view|all|available|open|near|nearby|around|more|other|another|any|give|get|find|tell|browse|"
+    r"how many|names?|kaunse|konse|kaun|kaunsa|khule|dikhao|batao|enna|irukku|there)\b"
+)
+STOCK = re.compile(r"(?:so |and |ok(?:ay)? )?what(?: all| else)? (?:do|can) you (?:have|serve|sell|offer)(?: here| there| today)?|what(?:'s| is) available(?: here| now| today| near me)*")
+
+
+def directory(text):
+    """The user wants to know which restaurants there are, so that they can open a menu."""
+    t = clean(text).strip(" .!?")
+    p = extract(text)
+    if p.query or p.restaurant_name or NEGATED.search(t):
+        return False
+    words = set(re.findall(r"[a-z']+", t))
+    if words & {"menu", "menus", "menucard"}:
+        return words <= MENU_WORDS
+    if STOCK.fullmatch(t):
+        return True
+    if re.search(r"\b(?:this|that|same|my|saved|the) (?:restaurant|resturant|places?)\b|\b(?:add|order|change|switch|cancel|remove)\b", t):
+        return False
+    return bool(re.search(PLACE, t)) and (bool(WHICH_PLACES.search(t)) or len(words) <= 3)
+
+
 def full(pattern, t):
     return bool(re.fullmatch(pattern, re.sub(r"[.!,]+", " ", t).strip()))
 

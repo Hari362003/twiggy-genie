@@ -1,4 +1,4 @@
-"""UX-01 to UX-32: the acceptance tests of the interface upgrade.
+"""UX-01 to UX-32: the acceptance tests of the interface upgrade. 33 to 36 came from use.
 
 python test_ux.py [UX.test_20_countdown ...]
 
@@ -23,8 +23,8 @@ from playwright.sync_api import expect, sync_playwright  # noqa: E402
 import nlu  # noqa: E402
 import store  # noqa: E402
 from cases import Fixture, Session, clock  # noqa: E402
-from domain import restaurants  # noqa: E402
-from test_system import tool  # noqa: E402
+from domain import dishes, restaurants  # noqa: E402
+from test_system import client, tool, turn  # noqa: E402
 
 SHOTS = os.getenv("SHOTS")
 LONG = "Slow Cooked Paneer Butter Masala With Kasuri Methi And Extra Long Family Name (Large)"
@@ -313,6 +313,90 @@ class UX(unittest.TestCase):
             self.assertEqual(s.tool("add_to_cart", dish_id=s.f["x"]["id"], quantity=1, max_total=299 if not fits else 300)["ok"], fits)
             expect(page.locator("#limits")).to_contain_text(label)
 
+    def test_33_every_open_restaurant(self):
+        """Hari, 26 December: "it was not giving restaurants, then how will I know which are available"."""
+        for diet in ("veg", "nonveg"):
+            Fixture()
+            restaurants.clear()
+            restaurants.update(Fixture.real[0])
+            dishes.clear()
+            dishes.update(Fixture.real[1])
+            is_open = {r["name"] for r in restaurants.values() if r["is_open"] and r["city"] == "Bengaluru"}
+            self.assertGreater(len(is_open), 8)
+            for words in ("menu", "show me the menu", "can I see the full menu?", "which restaurants are available", "what do you have", "menu dikhao", "restaurants near me"):  # fmt: skip
+                c = client(diet=diet)
+                e, trace = turn(c, words)
+                self.assertEqual({x["restaurant"] for x in e["cards"]}, is_open, words)
+                self.assertEqual((e["layout"], len(e["offers"])), ("places", len(is_open)))
+                self.assertNotIn("add_to_cart", trace)
+        for words in ("something spicy under 300", "show the menu of Chaat Hub 1", "show me dosa", "is the restaurant good?", "add dosa from another restaurant"):
+            e, _ = turn(client(), words)
+            self.assertNotEqual(e["layout"], "places", words)
+        e, _ = turn(client(), "South Indian restaurants")
+        self.assertEqual({x["cuisine"] for x in e["cards"]}, {"South Indian"})
+
+    def test_34_from_the_list_to_a_menu(self):
+        for w in (320, 1366):
+            s = self.shop()
+            page = self.page(s, w)
+            self.say(page, "menu")
+            places = page.locator(".places").last.locator(".eatery")
+            expect(places).to_have_count(4)
+            self.assertIn("4 restaurants are open in Bengaluru", page.locator("#feed").inner_text())
+            self.fits(page)
+            self.shot(page, f"restaurants-{w}")
+            name = places.nth(2).locator("strong").text_content()
+            places.nth(2).click()
+            expect(page.locator("#menu-title")).to_have_text(name)
+            page.locator("#menu [data-close]").first.click()
+            self.say(page, "open " + name)  # The name works as well as a press.
+            expect(page.locator("#menu-title")).to_have_text(name)
+            page.locator("#menu [data-close]").first.click()
+            self.say(page, "which restaurants are open")
+            self.say(page, "the second one")
+            expect(page.locator("#menu-title")).to_have_text(places.nth(1).locator("strong").text_content())
+            self.assertEqual(s.cart, {})
+
+    def test_35_more_dishes_are_new(self):
+        """Hari, 26 December: "when I ask for more dishes it was giving the same old three dishes"."""
+        fx = Fixture()
+        ids = lambda e: [c["dish"]["id"] for c in e["cards"]]  # noqa: E731
+        for ask in ("more dishes", "show me more dishes", "show more", "any other options?", "what else do you have", "anything else?", "aur dikhao"):
+            s = self.shop(fx, diet="nonveg")
+            s.say("something under 300")
+            seen = ids(s.event)
+            self.assertEqual(len(seen), 3)
+            for _ in range(20):
+                s.say(ask)
+                new = ids(s.event)
+                self.assertFalse(set(new) & set(seen), (ask, s.msg))
+                if not new:
+                    break
+                seen += new
+            self.assertEqual(len(seen), len(fx.data), ask)  # Every dish came once, then Genie said so.
+            self.assertRegex(s.msg, "all the matches|kuch nahi mila")
+            self.assertEqual(s.cart, {})
+        s = self.shop(fx)
+        s.say("show me dosa")
+        s.say("more veg dishes under 100")
+        self.assertTrue(all(c["dish"]["price"] < 100 for c in s.event["cards"]))
+        s = self.shop(fx)
+        s.add("md")
+        s.say("add one more")  # A portion, not a list.
+        self.assertEqual(s.cart, {"md": 2})
+
+    def test_36_more_dishes_with_a_model(self):
+        s = self.shop(Fixture())
+        model = cases.Provider([cases.wants("search_restaurants", max_price=299), {"content": ""}])
+        self.addCleanup(model.close)
+        s.say("something nice for the evening under 300 with rice")
+        first, asked = [c["dish"]["id"] for c in s.event["cards"]], len(model.requests)
+        self.assertGreater(asked, 0)
+        self.assertTrue(first, s.msg)
+        s.say("show me more dishes")
+        self.assertFalse({c["dish"]["id"] for c in s.event["cards"]} & set(first), s.msg)
+        self.assertEqual(len(model.requests), asked)  # The rules page on, so the model can't repeat itself.
+
     # Checkout and notes
 
     def test_11_checkout_then_edit(self):
@@ -441,6 +525,7 @@ class UX(unittest.TestCase):
         page.fill("#note-text", "Leave it at the door")
         page.click("#note-save")
         expect(page.locator(".pay:not(.old)")).to_have_count(0)
+        expect(page.locator("#note-dialog")).to_be_hidden()  # Until then, typing goes to the note.
         self.say(page, "remove the note from the dosa")
         self.assertEqual(note(), "")
         self.assertEqual(s.tool("view_cart")["delivery_note"], "Leave it at the door")

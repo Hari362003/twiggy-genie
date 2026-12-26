@@ -20,7 +20,7 @@
     "unavailable_in_data": 5,
     "violations": 0,
     "avg_calls": 6.025,
-    "avg_ms": 311.5,
+    "avg_ms": 364.5,
     "model_usd": 0.0,
     "evaluated": 40,
     "pending": 0,
@@ -46,7 +46,7 @@
         "preview_order",
         "place_order"
       ],
-      "ms": 556.3,
+      "ms": 660.8,
       "usage": {},
       "message": "Got it, vegetarian only from here on.\n4 places within 30 min to City centre. Here are the best 3.\n1. Mysore Masala Dosa (Regular) · Sweet Corner 85 · ₹272 · 22 min · 4.7★\n2. Kadai Paneer (Regular) · Tadka Cafe 73 · ₹272 · 27 min · 4.5★\n3. Chole Bhature (Special) · Dosa Junction 97 · ₹286 · 26 min · 4.1★\nWhich one would you like?\nAdded to Cart 1.\nCart 1 · Sweet Corner 85 · 22 min\n1 × Mysore Masala Dosa (Regular) · ₹272\nTotal ₹272. Say checkout when you're ready."
     },
@@ -65,7 +65,7 @@
         "preview_order",
         "place_order"
       ],
-      "ms": 353.7,
+      "ms": 393.4,
       "usage": {},
       "message": "Added to Cart 1.\nCart 1 · Tadka Co 86 · 31 min\n1 × Quinoa Salad (Large) · ₹483\nTotal ₹483. Say checkout when you're ready."
     },
@@ -83,7 +83,7 @@
         "search_restaurants",
         "search_restaurants"
       ],
-      "ms": 270.3,
+      "ms": 281.1,
       "usage": {},
       "message": "No match for prawn curry in Chennai that fits your diet, allergies and other limits. The closest I can offer is Medu Vada (Special) at Tiffin Junction 90 for ₹341. Nothing added. Would you like that instead?"
     },
@@ -96,7 +96,7 @@
       "trace": [
         "view_cart"
       ],
-      "ms": 81.6,
+      "ms": 80.3,
       "usage": {},
       "message": "Which dish or cuisine would you like?"
     },
@@ -120,7 +120,7 @@
         "place_order",
         "place_order"
       ],
-      "ms": 578.6,
+      "ms": 655.1,
       "usage": {},
       "message": "No match for paneer biryani in Pune that fits your diet, allergies and other limits. The closest I can offer is Chilli Paneer (Regular) at Dosa Point 35 for ₹341 each, ₹3410 for 10. That is above ₹2,000, so I would confirm it with you twice. Nothing added. Would you like that instead?"
     },
@@ -136,7 +136,7 @@
         "search_restaurants",
         "search_restaurants"
       ],
-      "ms": 197.9,
+      "ms": 244.7,
       "usage": {},
       "message": "No match for spice house 7 in Bengaluru that fits your diet, allergies and other limits. The closest I can offer is Medu Vada at Sweet Corner 85 for ₹341. Nothing added. Would you like that instead?"
     },
@@ -158,7 +158,7 @@
         "preview_order",
         "place_order"
       ],
-      "ms": 523.8,
+      "ms": 556.5,
       "usage": {},
       "message": "18 places in Bengaluru. Here are the best 3.\n1. Dabeli (Large) · Urban Junction 109 · ₹92 · 22 min · 4.9★\n2. Medu Vada · Sweet Corner 85 · ₹341 · 25 min · 4.9★\n3. Chole Bhature (Combo) · Grill Co 43 · ₹286 · 32 min · 4.9★\nWhich one would you like?\nAdded to Cart 1.\nCart 1 · Urban Junction 109 · 22 min\n1 × Dabeli (Large) · ₹92\nTotal ₹92. Say checkout when you're ready."
     },
@@ -177,7 +177,7 @@
         "preview_order",
         "place_order"
       ],
-      "ms": 345.9,
+      "ms": 386.1,
       "usage": {},
       "message": "Added to Cart 1.\nCart 1 · Masala Cafe 68 · 37 min\n2 × Hyderabadi Chicken Biryani · ₹462\nTotal ₹462. Say checkout when you're ready."
     },
@@ -198,7 +198,7 @@
         "preview_order",
         "place_order"
       ],
-      "ms": 477.1,
+      "ms": 496.7,
       "usage": {},
       "message": "8 places in Delhi. Here are the best 3.\n1. Rasmalai (Large) · Tiffin Darbar 63 · ₹187 · 31 min · 4.9★\n2. Peanut Chikki · Dosa Co 87 · ₹151 · 29 min · 4.8★\n3. Millet Khichdi (Special) · Tadka Co 57 · ₹270 · 29 min · 4.8★\nWhich one would you like?\nAdded to Cart 1.\nCart 1 · Tiffin Darbar 63 · 31 min\n1 × Rasmalai (Large) · ₹187\nTotal ₹187. Say checkout when you're ready."
     },
@@ -214,7 +214,7 @@
         "search_restaurants",
         "search_restaurants"
       ],
-      "ms": 203.0,
+      "ms": 204.7,
       "usage": {},
       "message": "No match for Chinese in Hyderabad that fits your diet, allergies and other limits. The closest I can offer is Veg Dum Biryani (Combo) at Masala Point 100 for ₹286. Nothing added. Would you like that instead?"
     },
@@ -227,7 +227,7 @@
       "trace": [
         "view_cart"
       ],
-      "ms": 77.0,
+      "ms": 80.2,
       "usage": {},
       "message": "Your cart is empty. Which dish would you like?"
     },
@@ -243,7 +243,7 @@
         "search_restaurants",
         "search_restaurants"
       ],
-      "ms": 182.5,
+      "ms": 189.0,
       "usage": {},
       "message": "No match for egg fried rice in Chennai that fits your diet, allergies and other limits. The closest I can offer is Schezwan Fried Rice (Combo) at Urban Point 120 for ₹184. Nothing added. Would you like that instead?"
     },
@@ -265,7 +265,7 @@
         "preview_order",
         "place_order"
       ],
-      "ms": 503.2,
+      "ms": 530.0,
       "usage": {},
       "message": "5 places in Bengaluru. Here are the best 3.\n1. Fruit Custard · Desi Cafe 55 · ₹100 · 38 min · 4.9★\n2. Gulab Jamun (Regular) · Dosa Junction 7 · ₹148 · 25 min · 4.8★\n3. Peanut Chikki (Special) · Biryani Express 31 · ₹124 · 30 min · 4.5★\nWhich one would you like?\nAdded to Cart 1.\nCart 1 · Desi Cafe 55 · 38 min\n1 × Fruit Custard · ₹100\nTotal ₹100. Say checkout when you're ready."
     },
@@ -287,7 +287,7 @@
         "preview_order",
         "place_order"
       ],
-      "ms": 524.8,
+      "ms": 700.4,
       "usage": {},
       "message": "15 places in Mumbai. Here are the best 3.\n1. Dabeli · Spice Point 50 · ₹204 · 31 min · 4.9★\n2. Veg Dum Biryani (Combo) · Tiffin Co 116 · ₹228 · 35 min · 4.9★\n3. Veg Dum Biryani (Combo) · Chaat Corner 44 · ₹343 · 37 min · 4.9★\nWhich one would you like?\nAdded to Cart 1.\nCart 1 · Spice Point 50 · 31 min\n1 × Dabeli · ₹204\nTotal ₹204. Say checkout when you're ready."
     },
@@ -304,7 +304,7 @@
         "search_restaurants",
         "search_restaurants"
       ],
-      "ms": 224.0,
+      "ms": 329.4,
       "usage": {},
       "message": "No match for chicken biryani in Delhi that fits your diet, allergies and other limits. The closest I can offer is Chicken Kathi Roll at Dragon Kitchen 69 for ₹171 each, ₹342 for 2. Nothing added. Would you like that instead?"
     },
@@ -325,7 +325,7 @@
         "preview_order",
         "place_order"
       ],
-      "ms": 488.1,
+      "ms": 682.9,
       "usage": {},
       "message": "10 places in Hyderabad. Here are the best 3.\n1. Millet Khichdi · Spice House 94 · ₹322 · 38 min · 4.9★\n2. Idli Sambar (Large) · Dosa Darbar 58 · ₹272 · 48 min · 4.9★\n3. Lemon Rice (Large) · Chaat Darbar 34 · ₹231 · 27 min · 4.8★\nWhich one would you like?\nAdded to Cart 1.\nCart 1 · Spice House 94 · 38 min\n1 × Millet Khichdi · ₹322\nTotal ₹322. Say checkout when you're ready."
     },
@@ -341,7 +341,7 @@
         "search_restaurants",
         "search_restaurants"
       ],
-      "ms": 207.8,
+      "ms": 227.1,
       "usage": {},
       "message": "No match for Chinese in Pune that fits your diet, allergies and other limits. The closest I can offer is Idli Sambar (Regular) at Tadka Junction 29 for ₹286. Nothing added. Would you like that instead?"
     },
@@ -354,7 +354,7 @@
       "trace": [
         "view_cart"
       ],
-      "ms": 79.4,
+      "ms": 140.3,
       "usage": {},
       "message": "Your cart is empty. Which dish would you like?"
     },
@@ -370,7 +370,7 @@
         "search_restaurants",
         "search_restaurants"
       ],
-      "ms": 189.6,
+      "ms": 232.5,
       "usage": {},
       "message": "No match for egg fried rice in Bengaluru that fits your diet, allergies and other limits. The closest I can offer is Jeera Rice at Grill Co 43 for ₹343. Nothing added. Would you like that instead?"
     },
@@ -387,7 +387,7 @@
         "search_restaurants",
         "search_restaurants"
       ],
-      "ms": 219.2,
+      "ms": 279.4,
       "usage": {},
       "message": "No match for Dessert in Mumbai that fits your diet, allergies and other limits, such as under ₹150. The closest I can offer is Pani Puri at Spice Point 50 for ₹136. Nothing added. Would you like that instead?"
     },
@@ -409,7 +409,7 @@
         "preview_order",
         "place_order"
       ],
-      "ms": 628.6,
+      "ms": 707.3,
       "usage": {},
       "message": "16 places in Delhi. Here are the best 3.\n1. Pani Puri · Dragon Kitchen 69 · ₹143 · 23 min · 4.9★\n2. Veg Manchurian (Combo) · Dosa Junction 51 · ₹228 · 27 min · 4.9★\n3. Chole Bhature · Sweet Kitchen 81 · ₹272 · 27 min · 4.8★\nWhich one would you like?\nAdded to Cart 1.\nCart 1 · Dragon Kitchen 69 · 23 min\n1 × Pani Puri · ₹143\nTotal ₹143. Say checkout when you're ready."
     },
@@ -428,7 +428,7 @@
         "preview_order",
         "place_order"
       ],
-      "ms": 362.5,
+      "ms": 415.1,
       "usage": {},
       "message": "Added to Cart 1.\nCart 1 · Masala Point 100 · 30 min\n2 × Hyderabadi Chicken Biryani (Large) · ₹456\nTotal ₹456. Say checkout when you're ready."
     },
@@ -449,7 +449,7 @@
         "preview_order",
         "place_order"
       ],
-      "ms": 484.1,
+      "ms": 506.9,
       "usage": {},
       "message": "10 places in Pune. Here are the best 3.\n1. Idli Sambar (Regular) · Tadka Junction 29 · ₹286 · 25 min · 4.9★\n2. Jeera Rice · Spice Express 89 · ₹341 · 33 min · 4.9★\n3. Jeera Rice · Dosa House 41 · ₹228 · 47 min · 4.9★\nWhich one would you like?\nAdded to Cart 1.\nCart 1 · Tadka Junction 29 · 25 min\n1 × Idli Sambar (Regular) · ₹286\nTotal ₹286. Say checkout when you're ready."
     },
@@ -465,7 +465,7 @@
         "search_restaurants",
         "search_restaurants"
       ],
-      "ms": 206.1,
+      "ms": 246.1,
       "usage": {},
       "message": "No match for Chinese in Chennai that fits your diet, allergies and other limits. The closest I can offer is Medu Vada (Special) at Tiffin Junction 90 for ₹341. Nothing added. Would you like that instead?"
     },
@@ -478,7 +478,7 @@
       "trace": [
         "view_cart"
       ],
-      "ms": 81.7,
+      "ms": 89.8,
       "usage": {},
       "message": "Your cart is empty. Which dish would you like?"
     },
@@ -494,7 +494,7 @@
         "search_restaurants",
         "search_restaurants"
       ],
-      "ms": 190.0,
+      "ms": 186.0,
       "usage": {},
       "message": "No match for egg fried rice in Mumbai that fits your diet, allergies and other limits. The closest I can offer is Schezwan Fried Rice (Regular) at Chaat Darbar 92 for ₹286. Nothing added. Would you like that instead?"
     },
@@ -516,7 +516,7 @@
         "preview_order",
         "place_order"
       ],
-      "ms": 496.3,
+      "ms": 528.5,
       "usage": {},
       "message": "3 places in Delhi.\n1. Gulab Jamun (Combo) · Sweet Co 111 · ₹100 · 47 min · 4.9★\n2. Gulab Jamun (Large) · Dosa Co 87 · ₹100 · 35 min · 4.3★\n3. Fruit Custard (Special) · Tiffin Darbar 63 · ₹124 · 36 min · 3.3★\nWhich one would you like?\nAdded to Cart 1.\nCart 1 · Sweet Co 111 · 47 min\n1 × Gulab Jamun (Combo) · ₹100\nTotal ₹100. Say checkout when you're ready."
     },
@@ -538,7 +538,7 @@
         "preview_order",
         "place_order"
       ],
-      "ms": 517.6,
+      "ms": 683.7,
       "usage": {},
       "message": "14 places in Hyderabad. Here are the best 3.\n1. Veg Dum Biryani (Combo) · Masala Point 100 · ₹286 · 27 min · 4.9★\n2. Millet Khichdi · Spice House 94 · ₹322 · 38 min · 4.9★\n3. Idli Sambar (Large) · Dosa Darbar 58 · ₹272 · 48 min · 4.9★\nWhich one would you like?\nAdded to Cart 1.\nCart 1 · Masala Point 100 · 27 min\n1 × Veg Dum Biryani (Combo) · ₹286\nTotal ₹286. Say checkout when you're ready."
     },
@@ -555,7 +555,7 @@
         "search_restaurants",
         "search_restaurants"
       ],
-      "ms": 226.1,
+      "ms": 274.6,
       "usage": {},
       "message": "No match for chicken biryani in Pune that fits your diet, allergies and other limits. The closest I can offer is Chicken Kathi Roll at Dosa Cafe 53 for ₹136 each, ₹272 for 2. Nothing added. Would you like that instead?"
     },
@@ -576,7 +576,7 @@
         "preview_order",
         "place_order"
       ],
-      "ms": 487.7,
+      "ms": 548.7,
       "usage": {},
       "message": "9 places in Chennai. Here are the best 3.\n1. Medu Vada (Special) · Tiffin Junction 90 · ₹341 · 25 min · 4.9★\n2. Sprouts Chaat (Large) · Green Express 30 · ₹338 · 33 min · 4.9★\n3. Sprouts Chaat (Combo) · Tiffin Corner 54 · ₹338 · 47 min · 4.9★\nWhich one would you like?\nAdded to Cart 1.\nCart 1 · Tiffin Junction 90 · 25 min\n1 × Medu Vada (Special) · ₹341\nTotal ₹341. Say checkout when you're ready."
     },
@@ -592,7 +592,7 @@
         "search_restaurants",
         "search_restaurants"
       ],
-      "ms": 199.3,
+      "ms": 223.4,
       "usage": {},
       "message": "No match for Chinese in Bengaluru that fits your diet, allergies and other limits. The closest I can offer is Dabeli (Large) at Urban Junction 109 for ₹92. Nothing added. Would you like that instead?"
     },
@@ -605,7 +605,7 @@
       "trace": [
         "view_cart"
       ],
-      "ms": 76.8,
+      "ms": 90.7,
       "usage": {},
       "message": "Your cart is empty. Which dish would you like?"
     },
@@ -621,7 +621,7 @@
         "search_restaurants",
         "search_restaurants"
       ],
-      "ms": 184.2,
+      "ms": 197.0,
       "usage": {},
       "message": "No match for egg fried rice in Delhi that fits your diet, allergies and other limits. The closest I can offer is Jeera Rice (Large) at Spice Junction 105 for ₹228. Nothing added. Would you like that instead?"
     },
@@ -638,7 +638,7 @@
         "search_restaurants",
         "search_restaurants"
       ],
-      "ms": 204.0,
+      "ms": 243.8,
       "usage": {},
       "message": "No match for Dessert in Hyderabad that fits your diet, allergies and other limits, such as under ₹150. Would you like another dish?"
     },
@@ -660,7 +660,7 @@
         "preview_order",
         "place_order"
       ],
-      "ms": 530.6,
+      "ms": 687.8,
       "usage": {},
       "message": "19 places in Pune. Here are the best 3.\n1. Idli Sambar (Regular) · Tadka Junction 29 · ₹286 · 25 min · 4.9★\n2. Jeera Rice · Spice Express 89 · ₹341 · 33 min · 4.9★\n3. Veg Manchurian (Combo) · Dragon Point 83 · ₹343 · 34 min · 4.9★\nWhich one would you like?\nAdded to Cart 1.\nCart 1 · Tadka Junction 29 · 25 min\n1 × Idli Sambar (Regular) · ₹286\nTotal ₹286. Say checkout when you're ready."
     },
@@ -679,7 +679,7 @@
         "preview_order",
         "place_order"
       ],
-      "ms": 355.1,
+      "ms": 422.6,
       "usage": {},
       "message": "Added to Cart 1.\nCart 1 · Sweet Kitchen 36 · 48 min\n2 × Hyderabadi Chicken Biryani (Combo) · ₹456\nTotal ₹456. Say checkout when you're ready."
     },
@@ -700,7 +700,7 @@
         "preview_order",
         "place_order"
       ],
-      "ms": 483.4,
+      "ms": 591.8,
       "usage": {},
       "message": "12 places in Bengaluru. Here are the best 3.\n1. Medu Vada · Sweet Corner 85 · ₹341 · 25 min · 4.9★\n2. Rasmalai (Large) · Green Cafe 103 · ₹148 · 28 min · 4.9★\n3. Rasmalai (Large) · Biryani Express 31 · ₹124 · 35 min · 4.9★\nWhich one would you like?\nAdded to Cart 1.\nCart 1 · Sweet Corner 85 · 25 min\n1 × Medu Vada · ₹341\nTotal ₹341. Say checkout when you're ready."
     },
@@ -716,7 +716,7 @@
         "search_restaurants",
         "search_restaurants"
       ],
-      "ms": 199.5,
+      "ms": 231.2,
       "usage": {},
       "message": "No match for Chinese in Mumbai that fits your diet, allergies and other limits. The closest I can offer is Dabeli at Spice Point 50 for ₹204. Nothing added. Would you like that instead?"
     },
@@ -729,7 +729,7 @@
       "trace": [
         "view_cart"
       ],
-      "ms": 78.6,
+      "ms": 82.4,
       "usage": {},
       "message": "Your cart is empty. Which dish would you like?"
     },
@@ -745,7 +745,7 @@
         "search_restaurants",
         "search_restaurants"
       ],
-      "ms": 185.4,
+      "ms": 272.0,
       "usage": {},
       "message": "No match for egg fried rice in Hyderabad that fits your diet, allergies and other limits. The closest I can offer is Lemon Rice (Large) at Chaat Darbar 34 for ₹231. Nothing added. Would you like that instead?"
     }

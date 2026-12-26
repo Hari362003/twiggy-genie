@@ -86,7 +86,7 @@ If the provider fails, Genie retries once, then answers with the rules agent and
 
 | Feature | How it works |
 | --- | --- |
-| Restaurant cards | A request for ideas shows the best three open restaurants with delivery time and a matching dish. **Show me another** brings the next ones. **Pick something for me** gives one suggestion with a reason, and waits for a yes. A clear request such as **order a masala dosa** goes straight to the cart. |
+| Restaurant cards | A request for ideas shows the best three open restaurants with delivery time and a matching dish. **Show more dishes** brings the next ones, never the same again. **Menu** or **which restaurants are open** lists every open restaurant, and each one opens its menu. **Pick something for me** gives one suggestion with a reason, and waits for a yes. A clear request such as **order a masala dosa** goes straight to the cart. |
 | Carts 1 to 5 | One restaurant per cart. A dish from another restaurant opens the next cart. Each cart keeps its own people and stated limits. One cart is placed at a time. |
 | Group orders | Press **Order with friends** in a menu or cart, or say **start a group order**, and share the link. Friends need no account. They enter a name, diet and allergies, then add their own dishes to your cart. See below. |
 | Splitting | Once friends have joined, press **Split** on a dish of yours to share it. The cart shows what each person owes, to the paisa. Someone who can't eat a dish never pays for it. One person still places the demo order. |

@@ -96,6 +96,15 @@ The colours, fonts, logo and the eight MCP tools with their inputs are unchanged
 | UX-31 | 1366×768, 1440×900 and 200% zoom, imitated by a half-size window. A whole order by keyboard | Pass |
 | UX-32 | The same order by chat alone and by taps alone | Pass |
 
+## Found by Hari on 26 December, fixed here
+
+| Problem | Cause | Now |
+| --- | --- | --- |
+| "Menu" gave three dishes and no restaurants | Without a restaurant's name it was read as a dish search. Even "show all restaurants" stopped at 8 of the 18 open ones | Every open restaurant is listed, and a press opens its menu |
+| "More dishes" gave the same three | Only "show more" and "another one" were known. Other wordings started again or went to the model, which searched again | Every wording brings dishes that were not shown yet, until Genie says there are no more. The rules answer it, also with a model |
+
+"Anything else?" could also put a dish in the cart. Now it only shows dishes. Regression tests: 33 to 36 in test_ux.py. The model was a scripted stand-in.
+
 ## Found and fixed while testing
 
 1. **The first message could be lost.** After choosing an area, the draft was sometimes not sent, depending on timing. It showed up once, under load. The page no longer depends on that order of events.
