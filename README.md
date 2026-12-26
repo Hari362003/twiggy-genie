@@ -11,11 +11,19 @@ A simulated food ordering assistant for the AI Engineer placement brief. The bro
 
 The demo runs on a free plan, so the first visit after a quiet spell can be slow.
 
-**Submission guide:** [Run it](#run-on-windows) · [Settings and .env.example](#settings) · [Test access](#test-access) · [Feature status](#feature-status) · [Evaluation](#testing-and-evaluation) · [Architecture](ARCHITECTURE.md)
+**Submission guide:** [Run it](#run-on-windows) · [Settings and .env.example](#settings) · [Test logins](#test-logins) · [Feature status](#feature-status) · [Evaluation](#testing-and-evaluation) · [Architecture](ARCHITECTURE.md)
 
-## Test access
+## Test logins
 
-Press **Continue as guest** on the [live demo](https://twiggy-genie-production-294beb98.up.railway.app/login), or create an account. Neither needs an invitation.
+These work on the [live demo](https://twiggy-genie-production-294beb98.up.railway.app/login) and on a local copy. The password for all three is `twiggy-demo-2026`.
+
+| Email | City | Diet | Allergy | Budget |
+| --- | --- | --- | --- | ---: |
+| veg@example.com | Bengaluru | Vegetarian | Peanut | ₹500 |
+| jain@example.com | Mumbai | Jain | None | ₹600 |
+| nonveg@example.com | Hyderabad | Non-vegetarian | Dairy | ₹1,000 |
+
+Everyone who reads this shares these accounts, so expect other people's carts and don't enter real details. For a clean start press **Continue as guest** or create an account. `DEMO_LOGINS=0` stops the app from creating them.
 
 **Token for automated tests.** This creates a fresh user each time:
 

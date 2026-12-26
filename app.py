@@ -16,6 +16,7 @@ import amendments
 import cards
 import commerce
 import context
+import demo
 import groups
 import places
 import remarks
@@ -29,6 +30,7 @@ from gateway import mcp
 @asynccontextmanager
 async def lifespan(app):
     store.init()
+    demo.seed()
     async with mcp.session_manager.run():
         yield
 
