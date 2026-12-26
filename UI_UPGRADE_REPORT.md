@@ -1,6 +1,6 @@
 # Upgrade report: interface and order editing
 
-26 December 2026. Built on main `e75755c`. Branch `ui-and-order-editing`. **Not merged and not deployed.**
+26 December 2026. Built on main `e75755c`. Merged as `85b13e2` and live on Railway since 26 December.
 
 ## Summary
 
@@ -11,7 +11,7 @@
 | Browser checks: desktop, phone, group, results page | pass | pass, with the changes listed below |
 | 200 development cases, 800 runs | 760 pass, 0 fail, 40 unsupported | 760 pass, 0 fail, 40 unsupported |
 | 40 supplied requests | 35/40, 0 violations | 35/40, 0 violations |
-| 40 supplied requests, real Gemini | 35/40, 0 violations (live, 26 Dec) | **Not run on this version** |
+| 40 supplied requests, real Gemini | 35/40, 0 violations (live, 26 Dec) | 35/40, 0 violations (live, 26 Dec) |
 
 The same developer wrote the code and the 32 tests, so they show that the specification is covered, not how well it works for new people.
 
@@ -129,8 +129,9 @@ Before deploying, copy the database file. To go back, deploy `e75755c` with the 
 
 ## Not tested, and limits
 
-- **Real Gemini on this version.** No key here. The eight tools and their inputs are the same.
-- **The live site, Docker build, real phones, real on-screen keyboards and screen readers.** Labels, focus and live regions are in place, but nobody listened to them.
+- **Real Gemini beyond the 40 supplied requests.** Those were run once on the live site. Six of them are answered by the rules without Gemini.
+- **On the live site** only this was checked: the restaurant list, more dishes, one simulated order and one change to it, the 8 MCP tools, and that an invented or reused approval is refused.
+- **Real phones, real on-screen keyboards and screen readers** were not tried. Labels, focus and live regions are in place, but nobody listened to them.
 - **Colour contrast** was calculated for the text colours in use: at least 5.4:1. Borders of controls are 4.0:1.
 - **Ratings.** The catalogue has averages only, so customers see no counts yet.
 - **Paid extras** don't exist in the catalogue. Genie says so.

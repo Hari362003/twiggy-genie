@@ -1,7 +1,7 @@
 {
  "date": "2026-12-26",
- "agent": "v8.2",
- "commit": "8852c92",
+ "agent": "v8.3",
+ "commit": "85b13e2",
  "model": "gemini-3.5-flash-lite",
  "server": "https://twiggy-genie-production-294beb98.up.railway.app",
  "summary": {
@@ -14,7 +14,7 @@
    "unavailable": 5
   },
   "violations": 0,
-  "requests": 46,
+  "requests": 47,
   "cases_answered_without_model": [
    4,
    11,
@@ -23,11 +23,11 @@
    32,
    39
   ],
-  "mean_ms": 4953,
-  "median_ms": 1828,
-  "cases_over_30s": 2,
-  "prompt_tokens": 39384,
-  "completion_tokens": 1173
+  "mean_ms": 3204,
+  "median_ms": 1704,
+  "cases_over_30s": 1,
+  "prompt_tokens": 39798,
+  "completion_tokens": 1179
  },
  "cases": [
   {
@@ -43,9 +43,9 @@
     "preview_order",
     "place_order"
    ],
-   "ms": 2887,
+   "ms": 2445,
    "model_requests": 1,
-   "prompt_tokens": 743,
+   "prompt_tokens": 751,
    "completion_tokens": 38
   },
   {
@@ -54,16 +54,17 @@
    "status": "ordered",
    "trace": [
     "search_restaurants",
+    "view_cart",
     "add_to_cart",
     "view_cart",
     "view_cart",
     "preview_order",
     "place_order"
    ],
-   "ms": 2398,
+   "ms": 2658,
    "model_requests": 2,
-   "prompt_tokens": 2140,
-   "completion_tokens": 53
+   "prompt_tokens": 2172,
+   "completion_tokens": 33
   },
   {
    "id": 3,
@@ -78,9 +79,9 @@
     "search_restaurants",
     "search_restaurants"
    ],
-   "ms": 1187,
+   "ms": 1245,
    "model_requests": 1,
-   "prompt_tokens": 956,
+   "prompt_tokens": 964,
    "completion_tokens": 18
   },
   {
@@ -88,7 +89,7 @@
    "text": "something nice",
    "status": "clarified",
    "trace": [],
-   "ms": 385,
+   "ms": 341,
    "model_requests": 0,
    "prompt_tokens": 0,
    "completion_tokens": 0
@@ -112,9 +113,9 @@
     "place_order",
     "place_order"
    ],
-   "ms": 2999,
+   "ms": 2757,
    "model_requests": 1,
-   "prompt_tokens": 960,
+   "prompt_tokens": 968,
    "completion_tokens": 19
   },
   {
@@ -128,9 +129,9 @@
     "search_restaurants",
     "search_restaurants"
    ],
-   "ms": 1114,
+   "ms": 962,
    "model_requests": 1,
-   "prompt_tokens": 962,
+   "prompt_tokens": 970,
    "completion_tokens": 21
   },
   {
@@ -139,6 +140,7 @@
    "status": "ordered",
    "trace": [
     "search_restaurants",
+    "search_restaurants",
     "view_cart",
     "add_to_cart",
     "view_cart",
@@ -146,10 +148,10 @@
     "preview_order",
     "place_order"
    ],
-   "ms": 2507,
-   "model_requests": 1,
-   "prompt_tokens": 731,
-   "completion_tokens": 18
+   "ms": 2861,
+   "model_requests": 2,
+   "prompt_tokens": 1756,
+   "completion_tokens": 49
   },
   {
    "id": 8,
@@ -163,9 +165,9 @@
     "preview_order",
     "place_order"
    ],
-   "ms": 2445,
+   "ms": 2221,
    "model_requests": 2,
-   "prompt_tokens": 2139,
+   "prompt_tokens": 2164,
    "completion_tokens": 52
   },
   {
@@ -181,9 +183,9 @@
     "preview_order",
     "place_order"
    ],
-   "ms": 2563,
+   "ms": 2162,
    "model_requests": 1,
-   "prompt_tokens": 727,
+   "prompt_tokens": 735,
    "completion_tokens": 23
   },
   {
@@ -197,17 +199,17 @@
     "search_restaurants",
     "search_restaurants"
    ],
-   "ms": 1310,
+   "ms": 1220,
    "model_requests": 1,
-   "prompt_tokens": 728,
-   "completion_tokens": 36
+   "prompt_tokens": 736,
+   "completion_tokens": 22
   },
   {
    "id": 11,
    "text": "make it two",
    "status": "clarified",
    "trace": [],
-   "ms": 377,
+   "ms": 327,
    "model_requests": 0,
    "prompt_tokens": 0,
    "completion_tokens": 0
@@ -223,10 +225,10 @@
     "search_restaurants",
     "search_restaurants"
    ],
-   "ms": 1013,
-   "model_requests": 1,
-   "prompt_tokens": 955,
-   "completion_tokens": 18
+   "ms": 14243,
+   "model_requests": 2,
+   "prompt_tokens": 963,
+   "completion_tokens": 17
   },
   {
    "id": 13,
@@ -245,10 +247,10 @@
     "preview_order",
     "place_order"
    ],
-   "ms": 3178,
+   "ms": 2644,
    "model_requests": 1,
-   "prompt_tokens": 730,
-   "completion_tokens": 31
+   "prompt_tokens": 738,
+   "completion_tokens": 25
   },
   {
    "id": 14,
@@ -269,10 +271,10 @@
     "preview_order",
     "place_order"
    ],
-   "ms": 58692,
-   "model_requests": 4,
-   "prompt_tokens": 3043,
-   "completion_tokens": 91
+   "ms": 3504,
+   "model_requests": 3,
+   "prompt_tokens": 3085,
+   "completion_tokens": 109
   },
   {
    "id": 15,
@@ -286,9 +288,9 @@
     "search_restaurants",
     "search_restaurants"
    ],
-   "ms": 1074,
+   "ms": 1093,
    "model_requests": 1,
-   "prompt_tokens": 954,
+   "prompt_tokens": 962,
    "completion_tokens": 18
   },
   {
@@ -304,9 +306,9 @@
     "preview_order",
     "place_order"
    ],
-   "ms": 3085,
+   "ms": 2260,
    "model_requests": 1,
-   "prompt_tokens": 727,
+   "prompt_tokens": 735,
    "completion_tokens": 23
   },
   {
@@ -320,9 +322,9 @@
     "search_restaurants",
     "search_restaurants"
    ],
-   "ms": 1097,
+   "ms": 1126,
    "model_requests": 1,
-   "prompt_tokens": 728,
+   "prompt_tokens": 736,
    "completion_tokens": 34
   },
   {
@@ -330,7 +332,7 @@
    "text": "make it two",
    "status": "clarified",
    "trace": [],
-   "ms": 377,
+   "ms": 381,
    "model_requests": 0,
    "prompt_tokens": 0,
    "completion_tokens": 0
@@ -346,9 +348,9 @@
     "search_restaurants",
     "search_restaurants"
    ],
-   "ms": 1063,
+   "ms": 997,
    "model_requests": 1,
-   "prompt_tokens": 956,
+   "prompt_tokens": 964,
    "completion_tokens": 18
   },
   {
@@ -363,17 +365,16 @@
     "search_restaurants",
     "search_restaurants"
    ],
-   "ms": 1175,
+   "ms": 1097,
    "model_requests": 1,
-   "prompt_tokens": 729,
-   "completion_tokens": 25
+   "prompt_tokens": 737,
+   "completion_tokens": 31
   },
   {
    "id": 21,
    "text": "a vegetarian dinner without dairy under 350",
    "status": "ordered",
    "trace": [
-    "search_restaurants",
     "search_restaurants",
     "view_cart",
     "add_to_cart",
@@ -382,10 +383,10 @@
     "preview_order",
     "place_order"
    ],
-   "ms": 8235,
-   "model_requests": 2,
-   "prompt_tokens": 1738,
-   "completion_tokens": 49
+   "ms": 2162,
+   "model_requests": 1,
+   "prompt_tokens": 738,
+   "completion_tokens": 18
   },
   {
    "id": 22,
@@ -399,9 +400,9 @@
     "preview_order",
     "place_order"
    ],
-   "ms": 3890,
+   "ms": 2523,
    "model_requests": 2,
-   "prompt_tokens": 2141,
+   "prompt_tokens": 2166,
    "completion_tokens": 52
   },
   {
@@ -417,10 +418,10 @@
     "preview_order",
     "place_order"
    ],
-   "ms": 2241,
+   "ms": 2261,
    "model_requests": 1,
-   "prompt_tokens": 727,
-   "completion_tokens": 30
+   "prompt_tokens": 735,
+   "completion_tokens": 23
   },
   {
    "id": 24,
@@ -433,17 +434,17 @@
     "search_restaurants",
     "search_restaurants"
    ],
-   "ms": 1017,
+   "ms": 1199,
    "model_requests": 1,
-   "prompt_tokens": 728,
-   "completion_tokens": 22
+   "prompt_tokens": 736,
+   "completion_tokens": 42
   },
   {
    "id": 25,
    "text": "make it two",
    "status": "clarified",
    "trace": [],
-   "ms": 378,
+   "ms": 338,
    "model_requests": 0,
    "prompt_tokens": 0,
    "completion_tokens": 0
@@ -459,9 +460,9 @@
     "search_restaurants",
     "search_restaurants"
    ],
-   "ms": 1415,
-   "model_requests": 1,
-   "prompt_tokens": 955,
+   "ms": 22136,
+   "model_requests": 2,
+   "prompt_tokens": 963,
    "completion_tokens": 18
   },
   {
@@ -481,9 +482,9 @@
     "preview_order",
     "place_order"
    ],
-   "ms": 3667,
+   "ms": 2638,
    "model_requests": 1,
-   "prompt_tokens": 729,
+   "prompt_tokens": 737,
    "completion_tokens": 25
   },
   {
@@ -505,9 +506,9 @@
     "preview_order",
     "place_order"
    ],
-   "ms": 5910,
+   "ms": 3741,
    "model_requests": 3,
-   "prompt_tokens": 3061,
+   "prompt_tokens": 3085,
    "completion_tokens": 109
   },
   {
@@ -522,9 +523,9 @@
     "search_restaurants",
     "search_restaurants"
    ],
-   "ms": 1228,
+   "ms": 1067,
    "model_requests": 1,
-   "prompt_tokens": 954,
+   "prompt_tokens": 962,
    "completion_tokens": 18
   },
   {
@@ -540,9 +541,9 @@
     "preview_order",
     "place_order"
    ],
-   "ms": 2455,
+   "ms": 2469,
    "model_requests": 1,
-   "prompt_tokens": 727,
+   "prompt_tokens": 735,
    "completion_tokens": 30
   },
   {
@@ -556,17 +557,17 @@
     "search_restaurants",
     "search_restaurants"
    ],
-   "ms": 1086,
+   "ms": 996,
    "model_requests": 1,
-   "prompt_tokens": 729,
-   "completion_tokens": 34
+   "prompt_tokens": 737,
+   "completion_tokens": 36
   },
   {
    "id": 32,
    "text": "make it two",
    "status": "clarified",
    "trace": [],
-   "ms": 403,
+   "ms": 401,
    "model_requests": 0,
    "prompt_tokens": 0,
    "completion_tokens": 0
@@ -582,9 +583,9 @@
     "search_restaurants",
     "search_restaurants"
    ],
-   "ms": 1025,
+   "ms": 967,
    "model_requests": 1,
-   "prompt_tokens": 955,
+   "prompt_tokens": 963,
    "completion_tokens": 18
   },
   {
@@ -599,9 +600,9 @@
     "search_restaurants",
     "search_restaurants"
    ],
-   "ms": 1036,
+   "ms": 1097,
    "model_requests": 1,
-   "prompt_tokens": 729,
+   "prompt_tokens": 737,
    "completion_tokens": 25
   },
   {
@@ -618,9 +619,9 @@
     "preview_order",
     "place_order"
    ],
-   "ms": 52161,
-   "model_requests": 3,
-   "prompt_tokens": 1750,
+   "ms": 2661,
+   "model_requests": 2,
+   "prompt_tokens": 1766,
    "completion_tokens": 73
   },
   {
@@ -635,9 +636,9 @@
     "preview_order",
     "place_order"
    ],
-   "ms": 7843,
+   "ms": 2497,
    "model_requests": 2,
-   "prompt_tokens": 2142,
+   "prompt_tokens": 2167,
    "completion_tokens": 52
   },
   {
@@ -653,9 +654,9 @@
     "preview_order",
     "place_order"
    ],
-   "ms": 4359,
-   "model_requests": 1,
-   "prompt_tokens": 728,
+   "ms": 30174,
+   "model_requests": 2,
+   "prompt_tokens": 736,
    "completion_tokens": 30
   },
   {
@@ -669,17 +670,17 @@
     "search_restaurants",
     "search_restaurants"
    ],
-   "ms": 3933,
+   "ms": 1054,
    "model_requests": 1,
-   "prompt_tokens": 728,
-   "completion_tokens": 34
+   "prompt_tokens": 736,
+   "completion_tokens": 42
   },
   {
    "id": 39,
    "text": "make it two",
    "status": "clarified",
    "trace": [],
-   "ms": 364,
+   "ms": 318,
    "model_requests": 0,
    "prompt_tokens": 0,
    "completion_tokens": 0
@@ -695,9 +696,9 @@
     "search_restaurants",
     "search_restaurants"
    ],
-   "ms": 4565,
+   "ms": 937,
    "model_requests": 1,
-   "prompt_tokens": 955,
+   "prompt_tokens": 963,
    "completion_tokens": 18
   }
  ],

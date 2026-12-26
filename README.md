@@ -228,7 +228,7 @@ This grader was written for this project. It is not the organizer's hidden test.
 
 ### Real model results
 
-Gemini 3.5 Flash-Lite, the same 40 intents, run once on the live site on 26 December 2026, after the 200-case upgrade. The rules backup was off, but deterministic code still handles some steps, such as checkout and the final yes. Source: evaluation-gemini.json.
+Gemini 3.5 Flash-Lite, the same 40 intents, run once on the live site on 26 December 2026, on the version with the new interface. The rules backup was off, but deterministic code still handles some steps, such as checkout and the final yes. Source: evaluation-gemini.json.
 
 | Measure | Gemini 3.5 Flash-Lite |
 | --- | ---: |
@@ -240,18 +240,18 @@ Gemini 3.5 Flash-Lite, the same 40 intents, run once on the live site on 26 Dece
 | Not available in the dataset | 5 |
 | Detected constraint violations | 0 |
 | Mean MCP calls per case | 5.9 |
-| Median time per case | 1.8 s |
-| Mean time per case | 5.0 s |
-| Cases over 30 s | 2 (cases 14 and 35, 59 s and 52 s) |
-| Model requests | 46 |
-| Tokens | 39,384 in, 1,173 out |
+| Median time per case | 1.7 s |
+| Mean time per case | 3.2 s |
+| Cases over 10 s | 3 (cases 12, 26 and 37: 14 s, 22 s and 30 s) |
+| Model requests | 47 |
+| Tokens | 39,798 in, 1,179 out |
 | Model spend | $0 on the free tier, about $0.015 at paid rates |
 
 **Six of the 40 did not use Gemini.** Vague requests (cases 4, 11, 18, 25, 32 and 39) are answered by the app's rules with a clarifying question. The other 34 used the model.
 
 The five cases not counted as success are the same as in the rules run: the dataset has no qualifying dish.
 
-Two runs on 25 December, before the upgrade, scored 33/40 and then 35/40 once the misses were fixed. This score is therefore a regression check on known requests and not a measure of unseen ones. Paid rates are $0.30 per million input tokens and $2.50 per million output tokens.
+Earlier runs scored 33/40, then 35/40 once the misses were fixed, and 35/40 again after the 200-case upgrade. This score is therefore a regression check on known requests and not a measure of unseen ones. Paid rates are $0.30 per million input tokens and $2.50 per million output tokens.
 
 The run used a browser port of evaluate.py. gemini-3.8-flash, the default model, was not scored: on the free tier it returned HTTP 503 or did not answer.
 
