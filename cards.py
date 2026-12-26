@@ -52,6 +52,11 @@ def show(i):
     return Dish(**i.model_dump(include=set(Dish.model_fields)))
 
 
+def card(i):
+    """One dish as a card, for example in a comparison."""
+    return restaurants([i])[0]
+
+
 def restaurants(items, taste=None, first="", limit=8, dish=True, ranked=False):
     """One card per restaurant, best dish first. Items arrive in the order the user asked for.
 

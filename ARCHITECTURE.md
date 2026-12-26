@@ -27,6 +27,10 @@ flowchart TD
 | context.py | Runs first in every chat turn. Settles who the food is for, where it goes and which cart is meant. Parses the user's own words only. |
 | cards.py | Groups dishes into restaurant cards. |
 | places.py | Areas and coordinates in the six cities. |
+| lifecycle.py | When an order moves on and how long it can be changed. Pure functions. |
+| remarks.py | Kitchen and delivery notes: limits, refusals and saving, for the page and the chat. |
+| amendments.py | Changes to a placed order: review, confirm, discard. The only writer of an existing order. |
+| remarks_chat.py, amend_chat.py | Read notes and order changes from a message and call the two services above. |
 | commerce.py | Cart updates, checkout, cancellation, lifecycle and shared operation dispatch. A failed operation rolls back before returning an error. |
 | groups.py | Group orders: the host's controls and the only operations a friend's link allows. |
 | gateway.py | MCP schemas, descriptions and identity propagation. Gets the user from authenticated request state. |
@@ -110,7 +114,7 @@ A request fills a cart and stops. Checkout is a separate step, so a misread sent
 * Eligibility uses the dataset's veg_type, jain_friendly and allergen fields. An eggetarian can buy egg and veg dishes. A Jain profile needs both vegetarian and Jain-friendly flags. Common words such as lactose, wheat, cashew and prawns map to catalogue labels. Allergies the data cannot check, such as sesame, are rejected instead of silently ignored. The data cannot establish cross-contact safety. This simulator cannot verify actual ingredients.
 * Travel time is the ceiling of Haversine distance divided by 30 km/h, converted to minutes. Add dish preparation time and use the slowest item in a single-restaurant cart. The supplied is_open flag controls availability. Address text comes only from the profile, is shown in the preview and is stored on the order. Optional coordinates set the ETA. Without coordinates Genie uses the city centre. There is no geocoder. Known areas and the browser's own location supply coordinates.
 * The profile budget is a default. A cart above it, or above ₹2,000, needs two approvals. A limit stated in chat is a hard cap for that basket. STRICT_BUDGET=1 turns the profile budget into a hard cap. Cart edits and preview revalidate the full cart. A replacement is applied in memory and saved only after validation. Changing the profile removes only the dishes that no longer fit. Quantities are integers from 1 to 99. All prices are integer rupees.
-* Orders contain a snapshot of item details and totals, an owner, placement timestamp and cancellation flag. Status is derived from elapsed time. Every 30 seconds the simulator advances through PLACED, ACCEPTED, PREPARING, OUT_FOR_DELIVERY and DELIVERED. Cancellation is allowed only in the first two states. SSE polls the open orders every two seconds while active.
+* Orders contain a snapshot of item details and totals, an owner, placement timestamp and cancellation flag. Status is derived from elapsed time. An order stays PLACED until its stored deadline, five minutes after placement. Then the simulator advances every 30 seconds through ACCEPTED, PREPARING, OUT_FOR_DELIVERY and DELIVERED. The five minutes are part of every estimate (`arrives_in`). `eta` stays preparation plus travel. Cancellation is allowed only in the first two states. SSE polls the open orders every two seconds while active.
 
 ## Checkout protocol
 
@@ -131,6 +135,12 @@ flowchart TD
 A preview replaces the previous ID. The ID and its expiry belong to the authenticated user's row. Any cart mutation resets the ID and the extra-approval flag. Checkout obtains a SQLite write lock with BEGIN IMMEDIATE, revalidates current eligibility and total, checks expiry and consumes the ticket in the same transaction as order insertion. Two competing ordinary submissions yield one order. The second requester sees an invalid ticket. Expired or stale previews require a new preview.
 
 Genie asks one question for an underspecified request. A clear request uses search and a cart edit. The preview comes at checkout. A standalone yes can invoke checkout only with a supplied ticket. The browser discards its ticket on refusal. External clients are responsible for displaying the preview and collecting consent. The server can verify the ID and call sequence, but cannot establish that a human clicked twice. Above ₹2,000 or the profile budget, the first approval fails explicitly and rotates the ticket without extending expiry. A retry of the original request is rejected. Clients must display the extra confirmation and pass the second ID after a fresh approval. A production payment flow should use separate signed human approval events and retry deduplication.
+
+## Changing a placed order
+
+A change is never a second order. The page or the chat sends the wanted lines and notes with the revision it started from. The review checks owner, deadline, stock, diet, allergies and stated limits, and saves a ticket tied to the order, the revision, the draft, the prices and the total. Confirming repeats every check inside one write transaction, updates the same order, raises the revision by one and adds a row to order_history. Above ₹2,000 or the budget, a second and different ticket is needed. A repeated confirmation returns the saved order. Anything late, stale or refused leaves the order as it was. The deadline is stored when the order is placed and never moves. The page counts down from the server's time and asks again after a reload or a lost connection.
+
+Notes are plain text. A model can see them only as data in a tool answer, and it can never approve an order. Notes never change which dishes are allowed. Two portions of a dish with different notes are two lines.
 
 ## Evaluation and limitations
 

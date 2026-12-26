@@ -135,16 +135,18 @@ function drawMenu() {
   if (page.state !== "open") return;
   const found = page.menu
     .filter((d) => d.name.toLowerCase().includes(find))
-    .sort((a, b) => b.rating - a.rating);
+    .sort((a, b) => (b.rating || 0) - (a.rating || 0));
   if (page.hidden)
     node(list, "p", `${page.hidden} ${page.hidden === 1 ? "dish is" : "dishes are"} hidden because of diet or allergies.`, "facts");
   if (!found.length) node(list, "p", find ? "No dish here matches that." : "Nothing here suits you.", "facts");
   for (const d of found) {
     const row = node(list, "div", "", "dish");
     dishText(row, d);
+    const side = node(row, "div", "", "dish-side");
+    price(side, d.price);
     const have = page.mine.find((i) => i.id === d.id);
-    if (have) stepper(row, have);
-    else button(row, "Add", "btn add", () => set(d.id, 1)).setAttribute("aria-label", "Add " + d.name);
+    if (have) stepper(side, have);
+    else button(side, "Add", "btn add", () => set(d.id, 1)).setAttribute("aria-label", `Add ${d.name}, ${rupees(d.price)}`);
   }
 }
 function stepper(parent, d) {

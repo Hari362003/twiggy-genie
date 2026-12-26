@@ -94,6 +94,8 @@ If the provider fails, Genie retries once, then answers with the rules agent and
 | Languages | English, Hinglish, Tamil written in English letters, and basic Hindi and Tamil script. Fixed replies come from templates, so prices and names are never translated. |
 | Weather and time | Suggestions follow the clock and, when the free Open-Meteo service answers, the weather. If it doesn't, Genie says so and goes by the clock. WEATHER=0 turns it off. |
 | Your choices | Under **What Genie remembers** you can stop the use of past orders, ask for short text without cards, and set a spice preference. |
+| Kitchen and delivery notes | Say **make the dosa extra spicy and don't ring the bell**, or press **Add note**. A note can be for one dish, for some portions of it, for the whole order or for the delivery. It is a request, saved with the order. It never overrules an allergy. |
+| Change a placed order | For five minutes after ordering you can add, swap or remove dishes from the same restaurant and change notes, by chat or with **Edit order**. Nothing changes until you confirm the review. The server keeps the time. |
 | Checkout | Items, minutes, total, address, and UPI, card or cash on delivery. The brief does not ask for payments, so the choice is recorded on the order as SIMULATED and no money or card detail is ever requested. |
 | People | Diet and allergies are stored as exact facts for you and for each person you name. A cart for someone else is checked against their profile. A shared cart is checked against everyone in it. |
 | Tastes | Cuisines and dishes from past orders change the order of suggestions. They are never used to decide whether a dish is allowed. This is simple counting, not a trained model. |
@@ -187,6 +189,14 @@ Each case from the upgrade specification runs four times: the original words, tw
 | Not supported by the app | 12 | 40 |
 
 **These cases are not unseen.** The code was changed until they passed, and the same developer wrote the checks. On 40 other new requests, scored once, 26 went as expected. See UPGRADE_REPORT.md for every case, that second list, and what was not tested. The results are also on /evaluation.
+
+### The 32 interface checks
+
+```powershell
+python -m unittest -v test_ux
+```
+
+They cover the page, notes and order changes with a clock that can be moved, and need Playwright. `verify.py --browser` runs them too. UI_UPGRADE_REPORT.md lists every result, the migration, how to go back and what was not tested.
 
 ### The 40 supplied requests
 
@@ -291,6 +301,6 @@ docker run --rm -p 127.0.0.1:8000:8000 -v twiggy-data:/data twiggy-genie
 
 The live demo runs on Railway from the Dockerfile, with a volume mounted at /data, RAILWAY_RUN_UID=0 so the app can write to it, GEMINI_API_KEY, and LLM_MODEL=gemini-3.5-flash-lite. Accounts and orders were still there after a redeploy. Generate the public domain first and then redeploy, or /mcp answers 421.
 
-render.yaml is an untested blueprint for Render: push the repository, create a Blueprint and select it. The server reads PORT and accepts the public hostname that Render, Railway or Fly announces. On any other host set PUBLIC_HOST to the exact external host, or /mcp answers 421. Disable proxy buffering for streams. The free Render plan has no persistent disk, so data resets on redeploy. MCP_URL is the server's internal MCP URL and defaults to the local port. Set STRICT_BUDGET=1 to refuse carts over the profile budget instead of asking again. Keep one application instance and persistent storage. STEP_SECONDS defaults to 30. TWIGGY_DB defaults to twiggy.db outside Docker. EVAL_ENABLED=0 disables guest provisioning and the required test endpoint. Keep it enabled for placement evaluation. Protect exposed deployments with request limits and quotas, especially before attaching a paid key. Keep secrets outside Git.
+render.yaml is an untested blueprint for Render: push the repository, create a Blueprint and select it. The server reads PORT and accepts the public hostname that Render, Railway or Fly announces. On any other host set PUBLIC_HOST to the exact external host, or /mcp answers 421. Disable proxy buffering for streams. The free Render plan has no persistent disk, so data resets on redeploy. MCP_URL is the server's internal MCP URL and defaults to the local port. Set STRICT_BUDGET=1 to refuse carts over the profile budget instead of asking again. Keep one application instance and persistent storage. STEP_SECONDS defaults to 30. EDIT_SECONDS is how long a placed order can be changed, 300 by default. It is part of every estimate. 0 turns it off. TWIGGY_DB defaults to twiggy.db outside Docker. EVAL_ENABLED=0 disables guest provisioning and the required test endpoint. Keep it enabled for placement evaluation. Protect exposed deployments with request limits and quotas, especially before attaching a paid key. Keep secrets outside Git.
 
 The Dockerfile and CI workflow are supplied for deployment. Railway builds and runs the image, and an order was placed through the public /mcp endpoint. The organizer's 15 hidden tests are unverified. Check dataset redistribution terms before publishing. See ARCHITECTURE.md for design and limitations.

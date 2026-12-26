@@ -8,6 +8,7 @@ import re
 import time
 from datetime import datetime, timedelta, timezone
 
+import cards as deck
 import mealplan
 import nlu
 import rules
@@ -693,6 +694,8 @@ async def inquire(talk):
             low = m[1] in ("least", "less", "lowest", "mildest")
             o, i = sorted(rows, key=lambda x: x[1].spice_level * (1 if low else -1))[0]
             return Reply(text=f"{i.name} from {i.restaurant} is the {'mildest' if low else 'spiciest'} of these at spice {i.spice_level}/5, ₹{i.price}, about {i.arrives_in} min. Want me to add it?", offers=[o])
+    if offers and re.match(r"why (?:this|that|the|it|did you|do you|not)\b(?!.*\d)", t) and (reply := await reasons(talk, hit, offers)):
+        return reply
     if (len(offers) > 1 or re.search(r"\bor\b|\bcompare\b|\bvs\b|\bversus\b", t)) and re.search(r"\bcompare\b|\bdifference\b|\bor\b.*\b(?:better|cheaper|faster)$|\bwhich (?:one )?(?:is|gives?|has|would)\b.*\b(?:better|best|more|cheaper|faster|value|quicker)\b|\bbetter,", t):
         return await compare(talk, t, hit, offers)
     if not offers:
@@ -743,8 +746,37 @@ def blocked(talk, d):
     return reply
 
 
+async def reasons(talk, hit, offers):
+    """ "Why this dish?" Only what the menu and the user's own limits can show."""
+    rows = [x for x in await details(talk, (hit or offers)[:1]) if x[1]]
+    if not rows:
+        return None
+    o, i = rows[0]
+    last = (talk.state.get("last") or {}).get("plan")
+    plan = nlu.Plan(**last) if last else nlu.Plan()
+    why = [f"it's {rules.KIND[i.veg_type]}" if i.veg_type != "egg" else "it lists egg, which your diet allows"]
+    if talk.p.allergens and i.allergens_known:
+        why.append("it lists none of the allergens you told me about")
+    why.append(f"it costs ₹{i.price}" + (f", within {rules.cap_words(plan)}" if plan.max_price < rules.NO_CAP else ""))
+    why.append(f"it should arrive in about {i.arrives_in} minutes" + (f", within {plan.max_eta}" if plan.max_eta < 10000 else ""))
+    if i.rating:
+        why.append(f"diners rate the dish {i.rating} out of 5")
+    if plan.sort in ("price", "eta"):
+        why.append("I looked for the " + ("lowest price" if plan.sort == "price" else "quickest") + " first")
+    tail = "" if i.allergens_known else " The menu doesn't say which allergens it has, so check with the restaurant."
+    return Reply(text=f"{i.name} from {i.restaurant}: {'; '.join(why)}.{tail} Nothing is sponsored. Want me to add it?", offers=[o], suggest=["Add it", "Compare two", "Show me another"])
+
+
 async def compare(talk, t, hit, offers):
     pair = [x for x in await details(talk, (hit + [o for o in offers if o not in hit])[:2]) if x[1]]
+    if len(pair) == 1 and len(offers) == 1 and (last := talk.state.get("last")):
+        # One pick is on screen, so the next best one for the same request stands beside it.
+        plan = nlu.Plan(**last["plan"])
+        found = await talk.find(plan, min(plan.max_price, talk.p.budget), limit=100)
+        name = rules.base(pair[0][1].name)
+        other = next((i for i in found if i.id != pair[0][1].id and rules.base(i.name) != name), None) or next((i for i in found if i.id != pair[0][1].id), None)
+        if other:
+            pair.append((rules.Offer(dish_id=other.id, name=other.name, restaurant_id=other.restaurant_id), other))
     if len(pair) < 2:
         joiner, plans = nlu.split_dishes(re.sub(r"\b(?:which is better|compare|what'?s? (?:is )?the difference between|with|vs|versus)\b", " or ", t))
         pair = []
@@ -772,7 +804,8 @@ async def compare(talk, t, hit, offers):
     best = min((a, b), key=lambda i: (i.arrives_in, i.price)) if re.search(r"\bfast|\bquick", t) else min((a, b), key=lambda i: (i.price, i.arrives_in))
     why = "if you're in a hurry" if re.search(r"\bfast|\bquick", t) else "if you're not in a hurry" if a.arrives_in != b.arrives_in and best.arrives_in == max(a.arrives_in, b.arrives_in) else "on price" if a.price != b.price else "on time"
     text = f"{rows}\n{'. '.join(notes) or 'They match on price, time and spice'}. I'd choose {best.name} {why}. The menu doesn't list portion size or every ingredient."
-    return Reply(text=text, offers=[oa, ob])
+    short = f"{'. '.join(notes) or 'They match on price, time and spice'}. I'd choose {best.name} {why}."
+    return Reply(text=text, lead=short, cards=[deck.card(i) for i in (a, b)], layout="compare", offers=[oa, ob], suggest=["Add the first one", "Add the second one", "Show me another"])
 
 
 # Greetings
@@ -936,7 +969,7 @@ async def choose(talk):
 def missing(talk, skip=()):
     """Ask for one thing a guest has not said yet. Known facts are never asked again."""
     for slot in talk.p.unsure:
-        if slot in skip:
+        if slot in skip or slot == "budget":  # A default budget only asks twice, so it can wait.
             continue
         waiting = Pending(slot=slot, text=talk.turn.text[:800])
         if slot == "diet":
@@ -952,9 +985,44 @@ REFINE = re.compile(
     r"i (?:need|want) (?:it|this|them) (?P<by>(?:with)?in \d+ ?min(?:ute)?s?)|"
     r"(?P<time>(?:up to |within |in |even )?\d+ ?min(?:ute)?s?(?: is| are|'s)? ?(?:okay|ok|fine|works|is enough|too|good|also)?(?: too| then)?)|"
     r"(?P<money>(?:up to |under |below |within )?(?:₹|rs\.? ?)?\d+(?: rupees| rs)?(?: is| are)? (?:okay|ok|fine|works)(?: too| then)?|(?:under|below|within|up to|max) (?:₹|rs\.? ?)?\d+(?: rupees| rs)?(?: only| please)?)|"
+    r"(?P<free>(?:any|no) (?:price|budget|time|spice)(?: level| limit)?|(?:any|no) (?:price|time|spice) is (?:ok|okay|fine))|"
+    r"(?P<spice>mild(?: ones?)?|(?:less|more) spicy(?: ones?)?|milder|spicier|spicy(?: ones?)?|not spicy)|"
     r"(?P<veg>(?:only |just )?(?:veg|jain|vegetarian)(?: only| ones?| options)?(?: please)?)"
     r")(?: please| instead| then)?$"
 )
+
+
+def free(talk, plan, what):
+    """Take back one limit from this search. Saved allergies and diet are never touched here."""
+    if "spice" in what:
+        plan.min_spice, plan.max_spice = 0, 5
+    elif "time" in what:
+        plan.max_eta = 10000
+        if talk.prior:
+            talk.prior.max_eta = 10000
+    else:
+        plan.max_price, plan.strict = rules.NO_CAP, False
+        talk.limits.max_price = rules.NO_CAP
+        if talk.prior:
+            talk.prior.max_price = rules.NO_CAP
+        talk.account.keep_limits({k: v for k, v in talk.account.limits().items() if k not in ("max_price", "strict")})
+
+
+def filters(plan, p):
+    """The limits behind the results on screen. A saved diet or allergy is shown but locked."""
+    rows = [{"key": "diet", "label": rules.DIETS[p.diet].capitalize(), "locked": True}]
+    rows += [{"key": "allergy", "label": "No " + a.replace("_", " "), "locked": True} for a in p.allergens]
+    if plan.diet and plan.diet != p.diet:
+        rows.append({"key": "asked", "label": rules.DIETS[plan.diet].capitalize() + " today", "locked": True})
+    rows += [{"key": "asked", "label": "No " + a.replace("_", " "), "locked": True} for a in plan.exclude if a not in p.allergens]
+    price = "" if plan.max_price >= rules.NO_CAP else f"Under ₹{plan.max_price + 1}" if plan.strict else f"Up to ₹{plan.max_price}"
+    time_ = "" if plan.max_eta >= 10000 else f"Within {plan.max_eta} min"
+    spice = "Mild" if plan.max_spice <= 2 else "Spicy" if plan.min_spice >= 3 else ""
+    return rows + [
+        {"key": "price", "label": price, "locked": False},
+        {"key": "time", "label": time_, "locked": False},
+        {"key": "spice", "label": spice, "locked": False},
+    ]
 
 
 async def refine(talk):
@@ -977,8 +1045,19 @@ async def refine(talk):
         plan.max_eta = int(re.search(r"\d+", m["time"] or m["by"])[0])
     elif m["money"]:
         plan.max_price = said.max_price if said.max_price < rules.NO_CAP else int(re.search(r"\d+", m["money"])[0])
-        talk.account.keep_limits({**talk.account.limits(), "max_price": plan.max_price})
-        talk.limits.max_price = plan.max_price
+        plan.strict = said.strict
+        talk.account.keep_limits({**talk.account.limits(), "max_price": plan.max_price, "strict": plan.strict})
+        talk.limits.max_price, talk.limits.strict = plan.max_price, plan.strict
+    elif m["free"]:
+        free(talk, plan, m["free"])
+    elif m["spice"]:
+        shown = [dishes[o.dish_id]["spice_level"] for o in talk.turn.offers if o.dish_id in dishes]
+        level, word = shown[0] if shown else 3, m["spice"]
+        plan.min_spice, plan.max_spice = (
+            (0, max(0, level - 1)) if re.match(r"less|milder", word)
+            else (min(5, level + 1), 5) if re.match(r"more|spicier", word)
+            else (4, 5) if word.startswith("spicy") else (0, 2)
+        )  # fmt: skip
     elif m["veg"]:
         plan.diet = said.diet
     plan.clarify = False

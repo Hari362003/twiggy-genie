@@ -42,6 +42,11 @@ def check(browser, w, h):
             if c["items"]
         }
 
+    def cart():
+        """On a phone the cart is a sheet that opens from the button above the message box."""
+        if w <= 800 and not page.locator("#cart-sheet").is_visible():
+            page.click("#dock-cart")
+
     page.goto(os.environ["BASE_URL"])
     # A new visitor lands on the login page and creates an account.
     expect(page.locator("#title")).to_have_text("Welcome back")
@@ -64,7 +69,7 @@ def check(browser, w, h):
     page.fill("#password", password)
     page.click("#submit")
     expect(page.locator("#who")).to_have_text(email)
-    page.click("#edit")
+    page.click("#prefs-link")
     expect(page.locator("#mine [value=peanut]")).to_be_checked()
     page.fill("#budget", "1200")
     page.click("#save")
@@ -103,6 +108,9 @@ def check(browser, w, h):
     first = lines()[1]
     assert first[0][1] == 2, first
 
+    if w <= 800:  # "View cart" opened the sheet.
+        page.locator("#cart-sheet [data-close]").click()
+
     # Food for someone else goes to its own cart after asking about them.
     say("order gulab jamun for my mom")
     page.get_by_text("Vegetarian, no allergies", exact=True).click()
@@ -111,8 +119,12 @@ def check(browser, w, h):
     )
     assert lines()[1] == first and len(lines()[2]) == 1
     assert saved("orders")["orders"] == []
+    cart()
     page.locator(".cart-tab", has_text="Cart 1").click()
     expect(page.locator("#cart-title")).to_have_text("Cart 1")
+
+    if w <= 800:
+        page.locator("#cart-sheet [data-close]").click()
 
     # Checkout shows items, time, total and payment. Only the button places it.
     say("place the order for cart 1")
@@ -137,7 +149,7 @@ def check(browser, w, h):
     expect(page.locator("#checkout")).to_be_disabled()
 
     # People are listed, and forgotten only on request.
-    page.click("#edit")
+    page.click("#prefs-link")
     expect(page.locator("#people")).to_contain_text("Mom")
     # Short text only: the choice is saved, and the next answer has no cards.
     page.check("#plain")
@@ -158,9 +170,15 @@ def check(browser, w, h):
     page.click("#account")
     page.click("#guest")
     expect(page.locator("#who")).to_have_text("Guest")
-    # A guest is asked where to deliver first.
+    # A guest starts at the message box. The first request asks for an area, then goes on by itself.
+    expect(page.locator("#location")).to_be_hidden()
+    say("something under 300")
     expect(page.locator("#location")).to_be_visible()
+    expect(page.locator("#text")).to_have_value("something under 300")
     fits("location")
+    page.click("#deliver")
+    expect(page.locator("#feed .dish-card").first).to_be_visible()
+    expect(page.locator("#feed .bubble.me")).to_have_text("something under 300")
     assert not errors, errors
     page.close()
     print("Browser passed", w, h)
@@ -184,7 +202,8 @@ def group(browser):
     host = visitor(1440, 900)
     host.goto(base)
     host.click("#guest")
-    host.locator("#location [data-close]").first.click()
+    host.click("#loc")
+    host.click("#deliver")
     host.locator("#near .card-main").first.click()
     host.locator("#menu-list .add").first.click()
     expect(host.locator("#menu-list .stepper").first).to_be_visible()

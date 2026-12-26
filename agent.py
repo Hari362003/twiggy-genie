@@ -101,6 +101,8 @@ async def handle(turn, call, usage, session, account, state):
         # Repeat the limit the way the user said it: "under ₹300", not "₹299".
         cap = talk.limits.max_price
         reply.text = re.sub(rf"\b(budget of|limit of|over the) ₹{cap}\b", rf"\1 under ₹{cap + 1}", reply.text)
+    if reply.cards and reply.layout != "compare" and (last := memory.get("last")):
+        reply.filters = answers.filters(nlu.Plan(**last["plan"]), (talk or setting.talk).p if talk or setting.talk else account.eater())
     account.keep_state(memory)
     prefs = account.prefs()
     if spoken := language.say(reply.kind, lang, reply.facts):

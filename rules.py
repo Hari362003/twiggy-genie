@@ -56,6 +56,7 @@ class Reply(BaseModel):
     payment: Payment | None = None
     kind: str = ""  # What sort of reply this is, so it can be said in another language.
     facts: dict = {}
+    layout: str = ""  # "compare" puts the cards side by side with matching rows.
     change: dict | None = None  # A review of a placed order, or its result.
     filters: list[dict] = []  # The limits behind these results, for the chips above them.
 
@@ -422,7 +423,7 @@ class Conversation:
         return Reply(
             text=text, lead=text, cards=deck.restaurants([i]),
             offers=[Offer(dish_id=i.id, name=i.name, restaurant_id=i.restaurant_id)],
-            suggest=["Add it", "Show me another", f"Show the menu of {i.restaurant}"],
+            suggest=["Show me another", "Compare two", "Something cheaper" if plan.sort != "price" else "Fastest"],
             kind="pick",
             facts={"name": i.name, "restaurant": i.restaurant, "price": i.price, "eta": i.arrives_in, "diet": i.veg_type, "spicy": i.spice_level >= 4},
         )  # fmt: skip
@@ -914,6 +915,7 @@ class Conversation:
         """Looking around keeps a price and exclusions. A diet or time belongs to one question."""
         kept = Limits(
             max_price=self.limits.max_price,
+            strict=self.limits.strict,
             exclude=self.limits.exclude,
             avoid=self.limits.avoid,
         )

@@ -138,7 +138,7 @@ def checkout(v, words, final=True):
     expect("wait for a clear confirmation" in v.status, f"status is {v.status!r}")
     expect(v.sent == ["checkout"] and not v.s.orders() and not v.draft, "it acted on background speech")
     v.page.locator(".pay:not(.old) .primary").click()
-    v.page.wait_for_selector("#tracking:not([hidden])")
+    v.page.wait_for_selector("#dock-order:not([hidden])")
     expect(len(v.s.orders()) == 1, "the button no longer places the order")
 
 

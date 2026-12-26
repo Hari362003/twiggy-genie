@@ -73,21 +73,6 @@
   color: var(--masala);
 }
 
-.trace {
-  align-self: flex-start;
-  max-width: 100%;
-  padding: 8px 12px;
-  border-radius: var(--radius-sm);
-  background: var(--steel-100);
-  color: var(--masala);
-  font: 400 12px/1.6 var(--font-mono);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.trace:empty {
-  display: none;
-}
-
 .composer {
   display: flex;
   align-items: center;
@@ -237,7 +222,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  min-height: 32px;
+  min-height: 44px;
   color: var(--ink);
   font: 400 15px/1.4 var(--font-body);
 }
@@ -279,7 +264,7 @@
   background: var(--steel-100);
 }
 .tabs .btn {
-  min-height: 40px;
+  min-height: 44px;
   padding: 8px;
   border-radius: 12px;
 }
@@ -305,7 +290,7 @@
   color: var(--on-brinjal);
 }
 
-/* Restaurants side by side. The next card stays partly visible so the row reads as scrollable. */
+/* Cards side by side. The arrows and the count below say that there are more. */
 .shelf {
   position: relative;
   align-self: stretch;
@@ -394,28 +379,32 @@
 .dish-name {
   display: block;
 }
+.slides {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  color: var(--masala);
+  font-size: 14px;
+}
 .slide {
-  position: absolute;
-  top: 78px;
   width: 44px;
   height: 44px;
-  border: 0;
+  border: 1.5px solid var(--brinjal);
   border-radius: 50%;
   background: var(--rice);
-  box-shadow: var(--shadow-pop);
   color: var(--brinjal);
-  font: 600 26px/1 var(--font-body);
+  font: 600 24px/1 var(--font-body);
   cursor: pointer;
 }
-.slide:hover {
+.slide:hover:not(:disabled) {
   background: var(--brinjal);
   color: var(--on-brinjal);
 }
-.slide.back {
-  left: 6px;
-}
-.slide.next {
-  right: 6px;
+.slide:disabled {
+  border-color: var(--steel-300);
+  color: var(--steel-500);
+  cursor: default;
 }
 
 /* The square and dot printed on Indian food packs, always with the word. */
@@ -468,7 +457,7 @@
 }
 .step {
   width: 44px;
-  height: 40px;
+  height: 44px;
   border: 0;
   border-radius: var(--radius-dome);
   background: none;
@@ -593,7 +582,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  min-height: 40px;
+  min-height: 44px;
   font-size: 15px;
   cursor: pointer;
 }
@@ -660,20 +649,36 @@
 .steps {
   align-self: flex-start;
   max-width: 100%;
-  margin: calc(-1 * var(--space-2)) 0;
   color: var(--masala);
   font: 400 14px/1.4 var(--font-body);
 }
 .steps summary {
   display: inline-block;
   padding: 12px 4px;
-  cursor: pointer;
 }
 .steps summary::before {
   content: "+ ";
 }
 .steps[open] summary::before {
   content: "− ";
+}
+.steps ol {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 10px 14px 10px 32px;
+  border-radius: var(--radius-sm);
+  background: var(--steel-100);
+  color: var(--ink);
+}
+.steps code {
+  display: block;
+  color: var(--masala);
+  font: 400 12px/1.6 var(--font-mono);
+  overflow-wrap: anywhere;
+}
+.steps p {
+  margin: var(--space-1) 4px 0;
 }
 .pay.old > .btn {
   display: none;
@@ -713,4 +718,386 @@
 #order .chat.done {
   height: auto;
   min-height: 0;
+}
+
+/* Money has its own place and weight. It never wraps and never shares a line of small facts. */
+.price {
+  flex: none;
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.price strong {
+  font: 700 19px/1.25 var(--font-body);
+}
+.price small {
+  display: block;
+  color: var(--masala);
+  font-size: 13px;
+}
+.dish-card {
+  flex: 1 0 236px;
+  max-width: 340px;
+  padding: var(--space-3);
+  gap: 6px;
+}
+.single .dish-card {
+  max-width: 460px;
+}
+.card-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-1) var(--space-3);
+}
+.card-top .dish-name {
+  font: 600 16px/1.3 var(--font-body);
+  overflow-wrap: anywhere;
+}
+.dish-card .art {
+  grid-column: 1 / -1;
+  height: 52px;
+  margin: 0;
+  border-radius: var(--radius-sm);
+}
+.dish-card .art svg {
+  width: 62px;
+  height: 46px;
+}
+.dish-card .card-main {
+  min-height: 44px;
+  margin: -6px 0;
+  padding: 10px 0;
+  color: var(--brinjal);
+  font: 600 14px/1.4 var(--font-body);
+}
+.dish-card .card-main::after {
+  content: " ›";
+}
+.dish-card .tag {
+  position: static;
+  align-self: flex-start;
+}
+.card-facts .kind {
+  display: inline-flex;
+  margin-right: 6px;
+  vertical-align: -1px;
+}
+.card-facts .kind::after {
+  content: " ·";
+  color: var(--masala);
+}
+.card-facts .rated {
+  display: block;
+  color: var(--ink);
+  font-weight: 600;
+}
+.contains {
+  display: block;
+  color: var(--ink);
+  font: 400 14px/1.45 var(--font-body);
+}
+.card-foot {
+  margin-top: auto;
+  padding-top: var(--space-2);
+}
+.slot .btn.add {
+  width: 100%;
+}
+.card-foot .btn.add,
+.compare .btn.add {
+  border: 0;
+  background: var(--turmeric);
+  color: var(--ink);
+}
+.card-foot .btn.add:hover,
+.compare .btn.add:hover {
+  background: var(--brinjal);
+  color: var(--on-brinjal);
+}
+.btn.add:disabled {
+  background: var(--steel-100);
+  color: var(--masala);
+}
+.card-more {
+  display: flex;
+  justify-content: space-between;
+}
+.card-more .btn {
+  padding: 10px 6px;
+  font-size: 14px;
+}
+.dish-text {
+  min-width: 0;
+}
+.dish-side {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+.options {
+  padding: 0 0 var(--space-3) var(--space-3);
+  border-bottom: 2px dashed var(--steel-300);
+}
+.options summary {
+  padding: 12px 0;
+  color: var(--brinjal);
+  font: 600 14px/1.4 var(--font-body);
+}
+.options .dish:last-child {
+  border: 0;
+  padding-bottom: 0;
+}
+.compare {
+  align-self: stretch;
+  max-width: 620px;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font: 400 15px/1.4 var(--font-body);
+}
+.compare th,
+.compare td {
+  padding: 8px 10px 8px 0;
+  border-bottom: 1.5px solid var(--steel-300);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.compare th[scope="row"],
+.compare thead td {
+  width: 24%;
+  color: var(--masala);
+  font-weight: 400;
+}
+.compare tr:last-child td {
+  border: 0;
+}
+.compare .price {
+  text-align: left;
+}
+.compare .btn.add {
+  min-width: 0;
+  padding: 10px 6px;
+}
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.filter {
+  max-width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1.5px solid var(--steel-500);
+  border-radius: 12px;
+  background: var(--rice);
+  color: var(--brinjal);
+  font: 600 14px/1.4 var(--font-body);
+  cursor: pointer;
+}
+.filter:hover {
+  background: var(--brinjal-100);
+}
+.filter.on {
+  border-color: var(--brinjal);
+  background: var(--brinjal-100);
+}
+.filter.locked {
+  border-style: dashed;
+}
+.chip.small {
+  padding: 8px 14px;
+  font-size: 14px;
+}
+.note-line {
+  margin: 2px 0 var(--space-1);
+  overflow-wrap: anywhere;
+}
+.ticket .note-line,
+.pay .note-line {
+  color: var(--ink);
+  font-size: 14px;
+}
+.note-line span,
+.fact span,
+.order-note span {
+  color: var(--masala);
+  font-size: 14px;
+}
+.note-line b,
+.fact b,
+.order-note b {
+  font-weight: 600;
+}
+.fact b,
+.order-note b {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.fact .btn,
+.order-note .btn {
+  flex: none;
+}
+.fact > div,
+.order-note > div {
+  min-width: 0;
+}
+.pay small {
+  color: var(--masala);
+}
+.pay .fees,
+.pay .fact {
+  font-size: 15px;
+}
+.ticket .tools {
+  justify-content: flex-start;
+  gap: 0;
+}
+.ticket .tools .stepper {
+  margin: 0 auto 0 0;
+}
+.ticket .tools .btn {
+  padding: 10px 8px;
+  font-size: 14px;
+}
+.order-note {
+  margin-top: var(--space-2);
+}
+.ticket.bare .total,
+.ticket.bare #checkout {
+  display: none;
+}
+.budget {
+  margin-top: var(--space-3);
+}
+.budget p {
+  margin: 0;
+  color: var(--ink);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.budget .facts {
+  color: var(--masala);
+}
+.budget progress {
+  display: block;
+  width: 100%;
+  height: 8px;
+  margin: 6px 0;
+  border: 0;
+  border-radius: 4px;
+  background: var(--steel-300);
+  accent-color: var(--brinjal);
+  overflow: hidden;
+}
+.budget progress::-webkit-progress-bar {
+  background: var(--steel-300);
+}
+.budget progress::-webkit-progress-value {
+  background: var(--brinjal);
+}
+.warn {
+  margin: var(--space-2) 0 0;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--turmeric-100);
+  color: var(--ink);
+  font-size: 15px;
+}
+
+/* Placed orders */
+.order::before {
+  display: none;
+}
+.status.order p,
+.status.order .row,
+.status.order details {
+  color: var(--ink);
+  font-weight: 400;
+}
+.status.order > .row:first-child strong {
+  color: var(--coriander);
+}
+.status.order p {
+  margin: 4px 0;
+  font-size: 14px;
+}
+.ref {
+  font: 400 13px/1.4 var(--font-mono);
+}
+.order-details summary {
+  padding: 10px 0;
+  font-weight: 600;
+}
+.order-line {
+  font-size: 15px;
+}
+.window {
+  margin-top: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 2px dashed var(--coriander);
+}
+.left {
+  margin: var(--space-1) 0 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.window.soon .left,
+.left.soon {
+  color: var(--chilli);
+}
+.window .btn {
+  padding: 10px 6px;
+}
+.order > .btn {
+  margin-top: var(--space-2);
+}
+.edit-line {
+  padding: var(--space-3) 0;
+  border-bottom: 2px dashed var(--steel-300);
+}
+.edit-line .row + .row,
+.edit-line .note-line + .row {
+  margin-top: var(--space-2);
+}
+.edit-line .stepper {
+  margin-right: auto;
+}
+.edit-line .btn {
+  padding: 10px 6px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.edit-line .row {
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+.diff {
+  margin: var(--space-3) 0;
+  padding: 0 0 0 20px;
+}
+.pay .diff li {
+  overflow-wrap: anywhere;
+}
+#order-review .total,
+.pay .total {
+  font: 700 23px/1.2 var(--font-display);
+}
+#order-review .total s,
+.pay .total s {
+  color: var(--masala);
+  font-weight: 400;
+  font-size: 16px;
+}
+.field textarea {
+  display: block;
+  width: 100%;
+  margin-top: var(--space-1);
+  padding: 9px 12px;
+  border: 1.5px solid var(--steel-500);
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+  font: 400 16px/1.4 var(--font-body);
+  resize: vertical;
 }

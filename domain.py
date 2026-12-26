@@ -194,6 +194,7 @@ class Restaurant(BaseModel):
     city: str
     cuisine: str
     rating: float
+    rating_count: int | None = None  # Only when the catalogue has a verified count.
     is_open: bool
     open_hours: str
     travel_minutes: int
@@ -357,6 +358,7 @@ def item(d, p, n=1, who=None, line="", note=""):
 def place(p, r):
     return Restaurant(
         **{k: r[k] for k in ("id", "name", "city", "cuisine", "rating", "is_open")},
+        rating_count=r.get("rating_count"),
         open_hours=r["open_hours"],
         travel_minutes=travel(p, r),
         deliverable=r["is_open"] and r["city"] == p.city,

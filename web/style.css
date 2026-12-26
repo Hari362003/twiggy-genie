@@ -125,6 +125,23 @@ header :focus-visible {
   margin: var(--space-6) auto;
   padding: 0 20px;
 }
+/* The total and its button stay in view while a long cart scrolls behind them. */
+.till {
+  position: sticky;
+  bottom: 0;
+  background: var(--rice);
+}
+.till .btn {
+  margin: var(--space-2) 0 var(--space-3);
+}
+@media (min-width: 801px) {
+  .ticket {
+    position: sticky;
+    top: var(--space-6);
+    max-height: calc(100dvh - 120px);
+    overflow: auto;
+  }
+}
 .chat {
   display: flex;
   flex-direction: column;
@@ -151,29 +168,98 @@ header :focus-visible {
   margin: var(--space-2) 0;
   font-size: 22px;
 }
+#feed:empty {
+  flex: 0;
+  margin: 0;
+}
+
+/* First screen: the question, then the message box right under it. In chat the box stays below. */
+.chat.entry {
+  height: auto;
+  min-height: 0;
+}
 #hero {
   display: flex;
-  flex: 1 0 auto;
-  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  padding: var(--space-6) var(--space-4);
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
+  padding: var(--space-4) var(--space-6);
   border-radius: 14px;
   background: var(--turmeric);
-  text-align: center;
 }
 #hero img {
-  width: clamp(96px, 15vh, 150px);
+  flex: none;
+  width: 84px;
   height: auto;
 }
 #hero h1 {
-  margin-top: var(--space-4);
-  font-size: clamp(32px, 4vw, 46px);
-  line-height: 1.05;
-  letter-spacing: -0.5px;
+  font-size: clamp(28px, 4vw, 38px);
+  line-height: 1.1;
+  letter-spacing: -0.3px;
 }
 #hero p {
-  margin: var(--space-2) 0 var(--space-6);
+  margin: var(--space-1) 0 0;
+}
+#start {
+  min-width: 0;
+  margin-top: var(--space-4);
+}
+#start .chips {
+  max-width: none;
+  justify-content: flex-start;
+}
+#friends {
+  margin: var(--space-2) 0 0 calc(-1 * var(--space-4));
+}
+#jump {
+  align-self: flex-end;
+  margin: calc(-1 * var(--space-12)) 6px var(--space-1) 0;
+  background: var(--brinjal);
+  color: var(--on-brinjal);
+  font-size: 20px;
+  box-shadow: var(--shadow-pop);
+  z-index: 1;
+}
+#toast {
+  position: fixed;
+  z-index: 5;
+  left: 50%;
+  top: 72px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  max-width: calc(100% - 24px);
+  padding: 8px 18px;
+  border-radius: var(--radius-md);
+  background: var(--ink);
+  color: var(--rice);
+  font-size: 15px;
+  transform: translateX(-50%);
+}
+#toast[hidden] {
+  display: none;
+}
+#toast .btn {
+  color: var(--turmeric);
+}
+#toast .btn:hover {
+  background: var(--brinjal-dark);
+}
+#toast :focus-visible {
+  outline-color: var(--turmeric);
+}
+.link {
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+#dock {
+  display: none;
 }
 .chips {
   display: flex;
@@ -276,6 +362,11 @@ dialog.sheet {
   min-height: 100dvh;
   background: var(--turmeric);
 }
+.auth section #title {
+  margin-top: var(--space-6);
+  padding-top: var(--space-4);
+  border-top: 2px dashed var(--steel-300);
+}
 .auth main {
   max-width: 480px;
   margin: 0 auto;
@@ -333,9 +424,8 @@ dialog.sheet {
 #submit {
   margin-top: var(--space-2);
 }
-#guest {
-  width: 100%;
-  margin-top: var(--space-2);
+#guest + .facts {
+  text-align: center;
 }
 
 @media (max-width: 800px) {
@@ -377,25 +467,44 @@ dialog.sheet {
     padding: 0 12px;
   }
   .chat {
-    height: 76dvh;
+    height: calc(100dvh - 60px - 2 * var(--space-2));
+    min-height: 300px;
     padding: 10px;
+  }
+  .shop {
+    margin: var(--space-2) auto;
+    padding: 0 var(--space-2);
+  }
+  #hero {
+    gap: var(--space-3);
+    margin-bottom: var(--space-3);
+    padding: var(--space-3);
+  }
+  #hero img {
+    width: 60px;
+  }
+  .chat:not(.entry) .note {
+    margin-top: var(--space-2);
+    font-size: 12px;
+  }
+  #dock:not([hidden]) {
+    display: flex;
+    gap: var(--space-2);
+    margin-bottom: var(--space-2);
+  }
+  #dock .btn {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 8px 12px;
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+  }
+  #dock-order {
+    background: var(--coriander-100);
+    color: var(--coriander);
   }
   .auth section {
     padding: 20px;
-  }
-}
-@media (max-width: 800px) {
-  #hero {
-    padding: var(--space-3) var(--space-2);
-  }
-  #hero img {
-    width: 104px;
-  }
-  #hero h1 {
-    margin-top: var(--space-2);
-  }
-  #hero p {
-    margin-bottom: var(--space-4);
   }
 }
 #hush {
@@ -414,4 +523,105 @@ dialog.sheet {
 #hero p,
 .note {
   text-wrap: balance;
+}
+
+/* No padding under the scrolling part, or a line of it would show below the pinned total. */
+.ticket {
+  padding-bottom: 0;
+}
+#summary {
+  margin-bottom: 0;
+  padding-bottom: 38px;
+}
+
+/* The cart as a sheet from the bottom edge, on phones. */
+dialog.bottom {
+  width: 100%;
+  max-width: none;
+  max-height: 88dvh;
+  margin: auto 0 0;
+  padding: var(--space-2) var(--space-2) 0;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  overflow: auto;
+}
+dialog.bottom > .round {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin-left: auto;
+  background: var(--rice);
+}
+dialog.bottom .ticket {
+  margin-top: -44px;
+  padding: var(--space-2) var(--space-3) env(safe-area-inset-bottom);
+  -webkit-mask: none;
+  mask: none;
+}
+dialog.bottom .ticket > .row:first-child {
+  min-height: 44px;
+  padding-right: 48px;
+}
+summary {
+  cursor: pointer;
+}
+summary:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible {
+  outline: 3px solid var(--brinjal);
+  outline-offset: 2px;
+}
+#cart-title:focus {
+  outline: none;
+}
+#exact {
+  margin-top: var(--space-3);
+}
+#exact summary {
+  padding: 10px 0;
+  color: var(--brinjal);
+  font-weight: 600;
+  font-size: 15px;
+}
+#menu-tools {
+  grid-template-columns: minmax(0, 1fr) 150px;
+}
+#note-shortcuts {
+  justify-content: flex-start;
+  margin-top: var(--space-3);
+}
+#note-count {
+  text-align: right;
+}
+#note-count.over {
+  color: var(--chilli);
+  font-weight: 600;
+}
+#note-dialog .pair {
+  margin-top: var(--space-2);
+}
+#order-dialog {
+  width: min(560px, calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
+}
+#order-kitchen,
+#order-delivery {
+  padding: var(--space-2) 0;
+}
+#order-dialog .btn.primary,
+#order-review > .btn,
+#order-discard {
+  width: 100%;
+  margin-top: var(--space-3);
+}
+@media (max-height: 480px) {
+  .chat:not(.entry) .note {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    scroll-behavior: auto !important;
+    transition: none !important;
+    animation: none !important;
+  }
 }

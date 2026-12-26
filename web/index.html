@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content" />
     <title>Twiggy Genie · Food assistant</title>
     <link rel="icon" href="/brand/favicon.svg" type="image/svg+xml" />
     <link rel="alternate icon" href="/brand/favicon-32.png" />
@@ -26,15 +26,19 @@
       </div>
     </header>
     <main class="shop">
-      <section class="chat">
-        <div id="feed" aria-live="polite">
-          <div id="hero">
-            <img src="/brand/genie-hello-on-turmeric.svg" alt="" width="190" height="198" />
+      <section class="chat entry">
+        <div id="hero">
+          <img src="/brand/genie-hello-on-turmeric.svg" alt="" width="190" height="198" />
+          <div>
             <h1>What are you craving?</h1>
             <p>Name a dish, a budget or how soon you want it.</p>
-            <div class="chips" id="openers"></div>
           </div>
-          <div id="near" hidden></div>
+        </div>
+        <div id="feed" aria-live="polite" tabindex="-1"></div>
+        <button type="button" class="round" id="jump" aria-label="Go to the latest message" hidden>↓</button>
+        <div id="dock" hidden>
+          <button type="button" class="btn" id="dock-order" aria-haspopup="dialog" hidden></button>
+          <button type="button" class="btn primary" id="dock-cart" aria-haspopup="dialog" hidden></button>
         </div>
         <div id="activity" role="status"></div>
         <button type="button" class="btn" id="hush" hidden>Stop reading aloud</button>
@@ -71,28 +75,37 @@
             </svg>
           </button>
         </form>
+        <div id="start">
+          <div class="chips" id="openers"></div>
+          <button type="button" class="btn" id="friends">Order with friends</button>
+          <div id="near" hidden></div>
+        </div>
         <p class="note">
-          Demo app: orders and payments are simulated. For allergies, always check
-          with the restaurant. <a href="/evaluation">See how Genie is tested</a>
+          Demo app: orders and payments are simulated. For allergies, always check with the restaurant.
+          <button type="button" class="link" id="prefs-link">Preferences</button> ·
+          <a href="/evaluation">See how Genie is tested</a>
         </p>
       </section>
-      <aside class="ticket" aria-label="Your carts">
+      <aside class="ticket" id="ticket" aria-label="Your cart and orders">
         <div class="row">
-          <h2><span id="cart-title">Your cart</span> <span id="count" class="count">0</span></h2>
+          <h2 id="cart-heading"><span id="cart-title" tabindex="-1">Your cart</span> <span id="count" class="count">0</span></h2>
           <button class="btn" id="clear">Clear</button>
         </div>
         <nav id="carts" class="carts" aria-label="Carts"></nav>
         <div id="items" class="rule"></div>
         <div id="limits" class="limits" hidden></div>
         <div id="group" class="rule" hidden></div>
-        <div class="row rule total">
-          <span>Total</span><span class="amount" id="total">₹0</span>
+        <div class="till">
+          <div class="row rule total" id="cart-total">
+            <span>Total</span><span class="amount" id="total">₹0</span>
+          </div>
+          <div id="budget-bar" class="budget" hidden></div>
+          <button class="btn primary" id="checkout" disabled>Review order</button>
         </div>
-        <button class="btn primary" id="checkout" disabled>Checkout</button>
         <p id="cart-error" class="error" role="alert"></p>
         <div id="tracking" hidden></div>
         <div class="row rule">
-          <strong>What Genie remembers</strong><button class="btn" id="edit">Edit</button>
+          <strong id="prefs-title">What Genie remembers</strong><button class="btn" id="edit">Edit</button>
         </div>
         <p id="summary"></p>
       </aside>
@@ -104,11 +117,14 @@
         <button class="round" data-close aria-label="Close">✕</button>
       </div>
       <p id="menu-facts" class="facts"></p>
-      <label class="field" id="menu-find">Find a dish<input id="menu-filter" type="search" autocomplete="off" /></label>
+      <div class="pair" id="menu-tools">
+        <label class="field" id="menu-find">Find a dish<input id="menu-filter" type="search" autocomplete="off" /></label>
+        <label class="field">Sort by<select id="menu-sort"><option value="rating">Best rated</option><option value="price">Lowest price</option><option value="time">Soonest</option></select></label>
+      </div>
       <p id="menu-error" class="error" role="alert"></p>
       <div id="menu-list"></div>
       <button class="btn outline" id="menu-group">Order with friends</button>
-      <button class="btn primary" id="menu-done" data-close>Back to chat</button>
+      <button class="btn primary" id="menu-done">Back to chat</button>
     </dialog>
 
     <dialog id="group-dialog" aria-labelledby="group-title">
@@ -135,10 +151,10 @@
 
     <dialog id="location" aria-labelledby="location-title">
       <div class="row">
-        <h2 id="location-title">Where should I deliver?</h2>
+        <h2 id="location-title">Where should I look for food?</h2>
         <button class="round" data-close aria-label="Close">✕</button>
       </div>
-      <p class="facts">Restaurants and delivery times depend on this.</p>
+      <p class="facts">A city and area are enough to see what is open. The delivery is simulated.</p>
       <button class="btn outline" id="locate">Use my current location</button>
       <div id="saved"></div>
       <form id="place">
@@ -146,11 +162,14 @@
           <label class="field">City<select id="city"></select></label>
           <label class="field">Area<select id="area"></select></label>
         </div>
-        <label class="field">Full address (optional)<input id="address" maxlength="250" autocomplete="street-address" /></label>
-        <label class="field">Save as (optional)<input id="label" maxlength="30" list="labels" autocomplete="off" /></label>
-        <datalist id="labels"><option>Home</option><option>Work</option></datalist>
+        <details id="exact">
+          <summary>Add a full address (optional)</summary>
+          <label class="field">Full address<input id="address" maxlength="250" autocomplete="street-address" /></label>
+          <label class="field">Save it as<input id="label" maxlength="30" list="labels" autocomplete="off" /></label>
+          <datalist id="labels"><option>Home</option><option>Work</option></datalist>
+        </details>
         <p id="place-error" class="error" role="alert"></p>
-        <button class="btn primary" id="deliver">Deliver here</button>
+        <button class="btn primary" id="deliver">Show options here</button>
       </form>
     </dialog>
 
@@ -159,6 +178,7 @@
         <h2 id="modal-title">What Genie remembers</h2>
         <button class="round" data-close aria-label="Close">✕</button>
       </div>
+      <p id="defaults" class="facts" hidden>Some of these are defaults you haven't confirmed. Saving confirms them.</p>
       <form id="details">
         <h3>You</h3>
         <div class="pair">
@@ -198,8 +218,62 @@
         </form>
       </div>
     </dialog>
+
+    <dialog id="cart-sheet" class="bottom" aria-labelledby="cart-heading">
+      <button class="round" data-close aria-label="Close cart">✕</button>
+      <div id="sheet-body"></div>
+    </dialog>
+
+    <dialog id="note-dialog" aria-labelledby="note-title">
+      <form id="note-form">
+        <h2 id="note-title"></h2>
+        <p id="note-about" class="facts"></p>
+        <div id="note-shortcuts" class="chips"></div>
+        <label class="field">Note<textarea id="note-text" rows="3" aria-describedby="note-count note-error"></textarea></label>
+        <p id="note-count" class="facts"></p>
+        <label class="field" id="note-some">For how many<select id="note-quantity"></select></label>
+        <p id="note-error" class="error" role="alert"></p>
+        <button class="btn primary" id="note-save">Save note</button>
+        <div class="pair">
+          <button type="button" class="btn outline" data-close>Cancel</button>
+          <button type="button" class="btn outline" id="note-remove">Remove note</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="order-dialog" aria-labelledby="order-title">
+      <div class="row">
+        <h2 id="order-title"></h2>
+        <button class="round" data-close aria-label="Close without saving">✕</button>
+      </div>
+      <p id="order-left" class="left"></p>
+      <p id="order-error" class="error" role="alert"></p>
+      <div id="order-edit">
+        <div id="order-lines"></div>
+        <label class="field">Add a dish from this restaurant<input id="order-find" type="search" autocomplete="off" placeholder="Type a dish name" /></label>
+        <div id="order-found"></div>
+        <div id="order-kitchen" class="split"></div>
+        <div id="order-delivery"></div>
+        <p class="facts">The address can't be changed after ordering, because the price and time were checked for it.</p>
+        <button class="btn primary" id="order-check">Review changes</button>
+        <button class="btn" id="order-discard">Discard changes</button>
+      </div>
+      <div id="order-review" hidden></div>
+    </dialog>
+
+    <dialog id="cancel-dialog" aria-labelledby="cancel-title">
+      <h2 id="cancel-title">Cancel this order?</h2>
+      <p id="cancel-about" class="facts"></p>
+      <p id="cancel-error" class="error" role="alert"></p>
+      <button class="btn primary" id="cancel-yes">Cancel the order</button>
+      <button class="btn outline" data-close>Keep my order</button>
+    </dialog>
+    <div id="toast" hidden></div>
+    <p id="status" class="unseen" role="status"></p>
     <script src="/art.js"></script>
     <script src="/ui.js"></script>
+    <script src="/notes.js"></script>
+    <script src="/orders.js"></script>
     <script src="/client.js"></script>
   </body>
 </html>
