@@ -17,4 +17,4 @@ About six minutes. Start with `python run.py baseline`, or `python run.py gemini
 
 - *Can the model place an order?* No. It is never offered that tool, and the server needs an unused ticket for the exact cart.
 - *Is 760 of 800 the real quality?* No. It shows that known problems are fixed. On 40 new requests the rules managed 26.
-- *Has the new version run with Gemini?* Not yet, unless you have run it since this was written.
+- *Has the new version run with Gemini?* Yes, once on the live site on 26 December: 35 of the 40 supplied requests, 0 violations. The other 5 have no matching dish in the data. The 200 cases have only been run with the rules.

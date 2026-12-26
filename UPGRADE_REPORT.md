@@ -1,6 +1,6 @@
 # Upgrade report: 200 cases
 
-26 December 2026. Code: branch `upgrade-200-cases`, built on main `5bbb907`. Not merged and not deployed.
+26 December 2026. Built on main `5bbb907`, merged as `8852c92`, and live on Railway since 26 December.
 
 ## Summary
 
@@ -11,7 +11,7 @@
 | Not supported by the app | 12 | 40 |
 | Passed, counting only supported runs | 30.2% | 100.0% |
 | 40 supplied requests, rules only | 35/40, 0 violations | 35/40, 0 violations |
-| 40 supplied requests, real Gemini | 35/40, 0 violations (25 Dec) | **Not run** |
+| 40 supplied requests, real Gemini | 35/40, 0 violations (25 Dec) | 35/40, 0 violations (26 Dec, live site) |
 | 40 new requests by the developer, rules only, scored once | not run | 26/40 |
 | 100 blind requests by an independent evaluator | not run | **Not run** |
 
@@ -20,7 +20,7 @@
 - The 200 cases are a regression test. The code was changed until they passed, and one developer wrote both the code and the checks. The 26/40 is the better hint of how the rules handle new sentences.
 - 283 of the 550 earlier failures were about wording only: the cart, order and tool calls were right. Some checks look for features that the older version never had.
 - "Not supported" went up from 12 to 40 runs because the older version answered most of those requests as if they were a food search. That counted as a failure. Now Genie says what it can't do and changes nothing.
-- No run used a real model. A scripted stand-in answered 15 requests, to test timeouts, bad tool calls and backup mode.
+- None of the 200-case runs used a real model. A scripted stand-in answered 15 requests, to test timeouts, bad tool calls and backup mode.
 
 | Rules only, 200 cases | Before | Now |
 | --- | ---: | ---: |
@@ -82,12 +82,10 @@ All of these were run on a local server with simulated orders. DEMO.md has the s
 
 ## Not tested
 
-- **The new version with real Gemini.** No key was available here. The 35/40 on file belongs to the version before this upgrade.
-- **The live site.** It still runs the older version.
+- **The 200 cases with real Gemini.** Only the 40 supplied requests were run with it, once. Six of those 40 are answered by the rules without Gemini.
 - **The live weather service.** The network here blocks it. Tests use a stand-in, and the "no weather" path.
 - **A real microphone, voice, phone or GPS.** Speech was faked in Chromium.
 - **Hindi and Tamil with native speakers.** The replies are templates written by the developer.
-- **The Docker image build.** A test checks only that every module is copied into it.
 - **The independent 100-request test.** Someone who hasn't seen the code has to write it.
 
 ### Commands for the open work
@@ -112,9 +110,9 @@ Environment variables: `GEMINI_API_KEY`, `LLM_MODEL`, `LLM_RPM`, `TOOL_TIMEOUT` 
 
 ## Risks and readiness
 
-The money and safety rules are enforced on the server and held in every check. The weak point is language in rules-only mode: unusual sentences often get "Which dish or cuisine would you like?". In the list below, those misses left the cart as it was. Gemini should handle more of them, but that hasn't been measured on this version.
+The money and safety rules are enforced on the server and held in every check. The weak point is language in rules-only mode: unusual sentences often get "Which dish or cuisine would you like?". In the list below, those misses left the cart as it was. Gemini should handle more of them, but that hasn't been measured: its 40 requests were known ones.
 
-It is ready for a local placement walkthrough. Before it replaces the live version, run the 40 requests with Gemini and check one order on the live site.
+On the live site, 8 MCP tools were listed, an order with an invented approval was refused, one simulated test order was placed, and a second use of its approval was refused. With Gemini, requests 14 and 35 took 59 and 52 seconds. The other 38 took under 10 seconds, with a median of 1.8 seconds over all 40.
 
 ## The 40 new requests
 
