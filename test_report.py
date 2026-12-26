@@ -44,6 +44,7 @@ class Report(unittest.TestCase):
         saved = json.loads(Path("evaluation-gemini.json").read_text(encoding="utf8"))
         run, said = report.measure(saved), saved["summary"]
         self.assertEqual(run["evaluated"], 40)
+        self.assertEqual(run["version"], saved["agent"])
         self.assertEqual(run["success"] / 40, said["success"])
         self.assertEqual(run["counts"], said["counts"])
         self.assertEqual(run["violations"], said["violations"])
