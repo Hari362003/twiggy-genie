@@ -27,7 +27,7 @@ def measure(data):
     model = data.get("model", "")
     return {
         "model": model,
-        "version": data.get("config", {}).get("agent", "unknown"),
+        "version": data.get("config", data).get("agent", "unknown"),
         "date": data.get("date"),
         "total": len(asked),
         "evaluated": len(cases),
