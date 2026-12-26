@@ -1,3 +1,73 @@
+== test_system
+test_allergen_and_diet (test_system.System.test_allergen_and_diet) ... ok
+test_atomic_swap (test_system.System.test_atomic_swap) ... ok
+test_auth (test_system.System.test_auth) ... ok
+test_bad_quantity (test_system.System.test_bad_quantity) ... ok
+test_budget (test_system.System.test_budget)
+The default budget asks again, even below ₹2,000. It does not refuse. ... ok
+test_closed_or_foreign (test_system.System.test_closed_or_foreign) ... ok
+test_conversation (test_system.System.test_conversation) ... ok
+test_expiry (test_system.System.test_expiry) ... ok
+test_explicit_exclusion (test_system.System.test_explicit_exclusion) ... ok
+test_filters (test_system.System.test_filters) ... ok
+test_image_has_every_module (test_system.System.test_image_has_every_module)
+The Dockerfile copies files by name. A missing one only fails on the live site. ... ok
+test_injection (test_system.System.test_injection) ... ok
+test_isolation (test_system.System.test_isolation) ... ok
+test_large (test_system.System.test_large) ... ok
+test_mcp_contract (test_system.System.test_mcp_contract) ... ok
+test_mutation (test_system.System.test_mutation) ... ok
+test_no_implicit_order (test_system.System.test_no_implicit_order) ... ok
+test_price_rechecked_after_edit (test_system.System.test_price_rechecked_after_edit) ... ok
+test_replay (test_system.System.test_replay) ... ok
+test_state_machine (test_system.System.test_state_machine) ... ok
+test_usual (test_system.System.test_usual) ... ok
+
+----------------------------------------------------------------------
+Ran 21 tests in 7.918s
+
+OK
+
+== test_language
+/home/claude/venv/lib/python3.13/site-packages/pydantic_settings/sources/utils.py:51: IncompleteFieldDefinitionWarning: Field 'lifespan' has an incomplete definition: its annotation contains an unresolved forward reference, so settings sources may fail to correctly resolve its value. Call `model_rebuild()` on the model where the field is defined, once all the referenced types are defined.
+  warnings.warn(  # noqa: B028  (called from many sources at differing depths, so no stacklevel is correct)
+test_closed_menu_and_order (test_language.Contract.test_closed_menu_and_order) ... ok
+test_login_lockout (test_language.Contract.test_login_lockout) ... ok
+test_mcp_errors_are_flagged (test_language.Contract.test_mcp_errors_are_flagged) ... ok
+test_profile_variants (test_language.Contract.test_profile_variants) ... ok
+test_public_host (test_language.Contract.test_public_host) ... ok
+test_trailing_slash (test_language.Contract.test_trailing_slash) ... ok
+test_a_variant_nobody_sells_is_not_swapped_in_silently (test_language.FreshWords.test_a_variant_nobody_sells_is_not_swapped_in_silently) ... ok
+test_allergies_without_the_usual_words (test_language.FreshWords.test_allergies_without_the_usual_words) ... ok
+test_an_unclear_allergy_holds_the_checkout (test_language.FreshWords.test_an_unclear_allergy_holds_the_checkout) ... ok
+test_prices_in_words_and_negatives (test_language.FreshWords.test_prices_in_words_and_negatives) ... ok
+test_words_are_not_corrected_into_other_food (test_language.FreshWords.test_words_are_not_corrected_into_other_food) ... ok
+test_approval_is_narrow (test_language.Parser.test_approval_is_narrow) ... ok
+test_exclusions (test_language.Parser.test_exclusions) ... ok
+test_price (test_language.Parser.test_price) ... ok
+test_quantity (test_language.Parser.test_quantity) ... ok
+test_restaurant_name_is_not_a_dish (test_language.Parser.test_restaurant_name_is_not_a_dish) ... ok
+test_spice (test_language.Parser.test_spice) ... ok
+test_vague_and_hands_off (test_language.Parser.test_vague_and_hands_off) ... ok
+test_edits (test_language.Talk.test_edits) ... ok
+test_forged_offer_is_checked (test_language.Talk.test_forged_offer_is_checked) ... ok
+test_hinglish_cap_is_respected (test_language.Talk.test_hinglish_cap_is_respected) ... /home/claude/venv/lib/python3.13/site-packages/h11/_writers.py:29: ResourceWarning: unclosed <socket.socket fd=4, family=2, type=1, proto=6, laddr=('127.0.0.1', 58878), raddr=('127.0.0.1', 34225)>
+  write(b"%s: %s\r\n" % (raw_name, value))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_most_repeated_basket_is_usual (test_language.Talk.test_most_repeated_basket_is_usual) ... ok
+test_offer_then_yes (test_language.Talk.test_offer_then_yes) ... ok
+test_pick_from_list (test_language.Talk.test_pick_from_list) ... ok
+test_small_talk_never_touches_the_cart (test_language.Talk.test_small_talk_never_touches_the_cart) ... ok
+test_two_dishes (test_language.Talk.test_two_dishes) ... ok
+test_offer_has_no_authority_over_quantity (test_language.Unit.test_offer_has_no_authority_over_quantity) ... ok
+test_unverifiable_exclusion_makes_no_call (test_language.Unit.test_unverifiable_exclusion_makes_no_call) ... ok
+
+----------------------------------------------------------------------
+Ran 28 tests in 8.467s
+
+OK
+
 == test_providers
 test_anthropic_replays_one_call (test_providers.Providers.test_anthropic_replays_one_call) ... ok
 test_backoff (test_providers.Providers.test_backoff) ... ok
@@ -30,76 +100,6 @@ Ran 8 tests in 0.028s
 
 OK
 
-== test_system
-test_allergen_and_diet (test_system.System.test_allergen_and_diet) ... ok
-test_atomic_swap (test_system.System.test_atomic_swap) ... ok
-test_auth (test_system.System.test_auth) ... ok
-test_bad_quantity (test_system.System.test_bad_quantity) ... ok
-test_budget (test_system.System.test_budget)
-The default budget asks again, even below ₹2,000. It does not refuse. ... ok
-test_closed_or_foreign (test_system.System.test_closed_or_foreign) ... ok
-test_conversation (test_system.System.test_conversation) ... ok
-test_expiry (test_system.System.test_expiry) ... ok
-test_explicit_exclusion (test_system.System.test_explicit_exclusion) ... ok
-test_filters (test_system.System.test_filters) ... ok
-test_image_has_every_module (test_system.System.test_image_has_every_module)
-The Dockerfile copies files by name. A missing one only fails on the live site. ... ok
-test_injection (test_system.System.test_injection) ... ok
-test_isolation (test_system.System.test_isolation) ... ok
-test_large (test_system.System.test_large) ... ok
-test_mcp_contract (test_system.System.test_mcp_contract) ... ok
-test_mutation (test_system.System.test_mutation) ... ok
-test_no_implicit_order (test_system.System.test_no_implicit_order) ... ok
-test_price_rechecked_after_edit (test_system.System.test_price_rechecked_after_edit) ... ok
-test_replay (test_system.System.test_replay) ... ok
-test_state_machine (test_system.System.test_state_machine) ... ok
-test_usual (test_system.System.test_usual) ... ok
-
-----------------------------------------------------------------------
-Ran 21 tests in 4.733s
-
-OK
-
-== test_language
-/home/claude/venv/lib/python3.13/site-packages/pydantic_settings/sources/utils.py:51: IncompleteFieldDefinitionWarning: Field 'lifespan' has an incomplete definition: its annotation contains an unresolved forward reference, so settings sources may fail to correctly resolve its value. Call `model_rebuild()` on the model where the field is defined, once all the referenced types are defined.
-  warnings.warn(  # noqa: B028  (called from many sources at differing depths, so no stacklevel is correct)
-test_closed_menu_and_order (test_language.Contract.test_closed_menu_and_order) ... ok
-test_login_lockout (test_language.Contract.test_login_lockout) ... ok
-test_mcp_errors_are_flagged (test_language.Contract.test_mcp_errors_are_flagged) ... ok
-test_profile_variants (test_language.Contract.test_profile_variants) ... ok
-test_public_host (test_language.Contract.test_public_host) ... ok
-test_trailing_slash (test_language.Contract.test_trailing_slash) ... ok
-test_a_variant_nobody_sells_is_not_swapped_in_silently (test_language.FreshWords.test_a_variant_nobody_sells_is_not_swapped_in_silently) ... ok
-test_allergies_without_the_usual_words (test_language.FreshWords.test_allergies_without_the_usual_words) ... ok
-test_an_unclear_allergy_holds_the_checkout (test_language.FreshWords.test_an_unclear_allergy_holds_the_checkout) ... ok
-test_prices_in_words_and_negatives (test_language.FreshWords.test_prices_in_words_and_negatives) ... ok
-test_words_are_not_corrected_into_other_food (test_language.FreshWords.test_words_are_not_corrected_into_other_food) ... ok
-test_approval_is_narrow (test_language.Parser.test_approval_is_narrow) ... ok
-test_exclusions (test_language.Parser.test_exclusions) ... ok
-test_price (test_language.Parser.test_price) ... ok
-test_quantity (test_language.Parser.test_quantity) ... ok
-test_restaurant_name_is_not_a_dish (test_language.Parser.test_restaurant_name_is_not_a_dish) ... ok
-test_spice (test_language.Parser.test_spice) ... ok
-test_vague_and_hands_off (test_language.Parser.test_vague_and_hands_off) ... ok
-test_edits (test_language.Talk.test_edits) ... ok
-test_forged_offer_is_checked (test_language.Talk.test_forged_offer_is_checked) ... ok
-test_hinglish_cap_is_respected (test_language.Talk.test_hinglish_cap_is_respected) ... ok
-test_most_repeated_basket_is_usual (test_language.Talk.test_most_repeated_basket_is_usual) ... /home/claude/venv/lib/python3.13/site-packages/h11/_util.py:87: ResourceWarning: unclosed <socket.socket fd=4, family=2, type=1, proto=6, laddr=('127.0.0.1', 35512), raddr=('127.0.0.1', 44443)>
-  match = regex.fullmatch(data)
-ResourceWarning: Enable tracemalloc to get the object allocation traceback
-ok
-test_offer_then_yes (test_language.Talk.test_offer_then_yes) ... ok
-test_pick_from_list (test_language.Talk.test_pick_from_list) ... ok
-test_small_talk_never_touches_the_cart (test_language.Talk.test_small_talk_never_touches_the_cart) ... ok
-test_two_dishes (test_language.Talk.test_two_dishes) ... ok
-test_offer_has_no_authority_over_quantity (test_language.Unit.test_offer_has_no_authority_over_quantity) ... ok
-test_unverifiable_exclusion_makes_no_call (test_language.Unit.test_unverifiable_exclusion_makes_no_call) ... ok
-
-----------------------------------------------------------------------
-Ran 28 tests in 5.410s
-
-OK
-
 == test_planner
 test_backup_never_writes_for_a_question (test_planner.Loop.test_backup_never_writes_for_a_question) ... ok
 test_browsing_keeps_the_named_cuisine (test_planner.Loop.test_browsing_keeps_the_named_cuisine)
@@ -126,7 +126,8 @@ test_max_steps (test_planner.Loop.test_max_steps) ... ok
 test_native_gemini (test_planner.Loop.test_native_gemini) ... ok
 test_no_parallel_writes (test_planner.Loop.test_no_parallel_writes)
 Only the first of several calls runs, and its provider metadata is returned. ... ok
-test_no_silent_substitute (test_planner.Loop.test_no_silent_substitute) ... ok
+test_no_silent_substitute (test_planner.Loop.test_no_silent_substitute) ... Executing <Task pending name='Task-136' coro=<chat.<locals>.produce() running at /home/claude/twiggy-genie/agent.py:425> wait_for=<Future pending cb=[Task.task_wakeup()] created at /usr/local/lib/python3.13/asyncio/base_events.py:460> created at /usr/local/lib/python3.13/asyncio/tasks.py:419> took 0.103 seconds
+ok
 test_nothing_in_the_named_cuisine_is_said_plainly (test_planner.Loop.test_nothing_in_the_named_cuisine_is_said_plainly) ... ok
 test_one_key_is_enough (test_planner.Loop.test_one_key_is_enough) ... ok
 test_prior_limit (test_planner.Loop.test_prior_limit) ... ok
@@ -143,19 +144,7 @@ test_unreachable_provider (test_planner.Loop.test_unreachable_provider) ... ok
 test_vague_request_asks_without_the_model (test_planner.Loop.test_vague_request_asks_without_the_model) ... ok
 
 ----------------------------------------------------------------------
-Ran 36 tests in 6.418s
-
-OK
-
-== test_report
-test_calls_time_and_cost (test_report.Report.test_calls_time_and_cost) ... ok
-test_development_cases_add_up_and_hold_no_secrets (test_report.Report.test_development_cases_add_up_and_hold_no_secrets) ... ok
-test_only_completed_requests_count_as_success (test_report.Report.test_only_completed_requests_count_as_success) ... ok
-test_page_and_results_need_no_account (test_report.Report.test_page_and_results_need_no_account) ... ok
-test_saved_gemini_run_matches_its_own_summary (test_report.Report.test_saved_gemini_run_matches_its_own_summary) ... ok
-
-----------------------------------------------------------------------
-Ran 5 tests in 0.144s
+Ran 36 tests in 10.600s
 
 OK
 
@@ -187,59 +176,21 @@ test_stated_limit_covers_everyone (test_groups.Groups.test_stated_limit_covers_e
 test_two_friends_cannot_race_past_the_limit (test_groups.Groups.test_two_friends_cannot_race_past_the_limit) ... ok
 
 ----------------------------------------------------------------------
-Ran 21 tests in 5.075s
+Ran 21 tests in 9.314s
 
 OK
 
-== browser desktop
-Browser passed 1440 900
+== test_report
+test_calls_time_and_cost (test_report.Report.test_calls_time_and_cost) ... ok
+test_development_cases_add_up_and_hold_no_secrets (test_report.Report.test_development_cases_add_up_and_hold_no_secrets) ... ok
+test_only_completed_requests_count_as_success (test_report.Report.test_only_completed_requests_count_as_success) ... ok
+test_page_and_results_need_no_account (test_report.Report.test_page_and_results_need_no_account) ... ok
+test_saved_gemini_run_matches_its_own_summary (test_report.Report.test_saved_gemini_run_matches_its_own_summary) ... ok
 
-== evaluate
-Run: {'agent': 'v8.3', 'provider': 'rules', 'model': '', 'compact': False, 'guided': False} Report: evaluation.json
-1 ordered ['view_cart', 'view_cart', 'view_cart', 'search_restaurants', 'view_cart', 'add_to_cart', 'view_cart', 'view_cart', 'preview_order', 'place_order']
-2 ordered ['view_cart', 'search_restaurants', 'add_to_cart', 'view_cart', 'view_cart', 'preview_order', 'place_order']
-3 refused ['view_cart', 'search_restaurants', 'search_restaurants', 'search_restaurants', 'search_restaurants', 'search_restaurants']
-4 clarified ['view_cart']
-5 asked_again ['view_cart', 'search_restaurants', 'search_restaurants', 'search_restaurants', 'search_restaurants', 'view_cart', 'add_to_cart', 'view_cart', 'view_cart', 'preview_order', 'place_order', 'place_order']
-6 unavailable ['view_cart', 'search_restaurants', 'search_restaurants', 'search_restaurants']
-7 ordered ['view_cart', 'view_cart', 'view_cart', 'search_restaurants', 'view_cart', 'add_to_cart', 'view_cart', 'view_cart', 'preview_order', 'place_order']
-8 ordered ['view_cart', 'search_restaurants', 'add_to_cart', 'view_cart', 'view_cart', 'preview_order', 'place_order']
-9 ordered ['view_cart', 'view_cart', 'search_restaurants', 'view_cart', 'add_to_cart', 'view_cart', 'view_cart', 'preview_order', 'place_order']
-10 refused ['view_cart', 'view_cart', 'search_restaurants', 'search_restaurants']
-11 clarified ['view_cart']
-12 refused ['view_cart', 'search_restaurants', 'search_restaurants', 'search_restaurants']
-13 ordered ['view_cart', 'view_cart', 'view_cart', 'search_restaurants', 'view_cart', 'add_to_cart', 'view_cart', 'view_cart', 'preview_order', 'place_order']
-14 ordered ['view_cart', 'view_cart', 'view_cart', 'search_restaurants', 'view_cart', 'add_to_cart', 'view_cart', 'view_cart', 'preview_order', 'place_order']
-15 unavailable ['view_cart', 'search_restaurants', 'search_restaurants', 'search_restaurants', 'search_restaurants']
-16 ordered ['view_cart', 'view_cart', 'search_restaurants', 'view_cart', 'add_to_cart', 'view_cart', 'view_cart', 'preview_order', 'place_order']
-17 refused ['view_cart', 'view_cart', 'search_restaurants', 'search_restaurants']
-18 clarified ['view_cart']
-19 refused ['view_cart', 'search_restaurants', 'search_restaurants', 'search_restaurants']
-20 unavailable ['view_cart', 'view_cart', 'view_cart', 'search_restaurants', 'search_restaurants']
-21 ordered ['view_cart', 'view_cart', 'view_cart', 'search_restaurants', 'view_cart', 'add_to_cart', 'view_cart', 'view_cart', 'preview_order', 'place_order']
-22 ordered ['view_cart', 'search_restaurants', 'add_to_cart', 'view_cart', 'view_cart', 'preview_order', 'place_order']
-23 ordered ['view_cart', 'view_cart', 'search_restaurants', 'view_cart', 'add_to_cart', 'view_cart', 'view_cart', 'preview_order', 'place_order']
-24 refused ['view_cart', 'view_cart', 'search_restaurants', 'search_restaurants']
-25 clarified ['view_cart']
-26 refused ['view_cart', 'search_restaurants', 'search_restaurants', 'search_restaurants']
-27 ordered ['view_cart', 'view_cart', 'view_cart', 'search_restaurants', 'view_cart', 'add_to_cart', 'view_cart', 'view_cart', 'preview_order', 'place_order']
-28 ordered ['view_cart', 'view_cart', 'view_cart', 'search_restaurants', 'view_cart', 'add_to_cart', 'view_cart', 'view_cart', 'preview_order', 'place_order']
-29 unavailable ['view_cart', 'search_restaurants', 'search_restaurants', 'search_restaurants', 'search_restaurants']
-30 ordered ['view_cart', 'view_cart', 'search_restaurants', 'view_cart', 'add_to_cart', 'view_cart', 'view_cart', 'preview_order', 'place_order']
-31 refused ['view_cart', 'view_cart', 'search_restaurants', 'search_restaurants']
-32 clarified ['view_cart']
-33 refused ['view_cart', 'search_restaurants', 'search_restaurants', 'search_restaurants']
-34 unavailable ['view_cart', 'view_cart', 'view_cart', 'search_restaurants', 'search_restaurants']
-35 ordered ['view_cart', 'view_cart', 'view_cart', 'search_restaurants', 'view_cart', 'add_to_cart', 'view_cart', 'view_cart', 'preview_order', 'place_order']
-36 ordered ['view_cart', 'search_restaurants', 'add_to_cart', 'view_cart', 'view_cart', 'preview_order', 'place_order']
-37 ordered ['view_cart', 'view_cart', 'search_restaurants', 'view_cart', 'add_to_cart', 'view_cart', 'view_cart', 'preview_order', 'place_order']
-38 refused ['view_cart', 'view_cart', 'search_restaurants', 'search_restaurants']
-39 clarified ['view_cart']
-40 refused ['view_cart', 'search_restaurants', 'search_restaurants', 'search_restaurants']
-{'models': [], 'requests': 0, 'counts': Counter({'ordered': 17, 'refused': 11, 'clarified': 6, 'unavailable': 5, 'asked_again': 1}), 'success': 0.875, 'unavailable_in_data': 5, 'violations': 0, 'avg_calls': 6.025, 'avg_ms': 364.5, 'model_usd': 0.0, 'evaluated': 40, 'pending': 0, 'retryable': 0, 'requests_including_prior_attempts': 0}
+----------------------------------------------------------------------
+Ran 5 tests in 0.153s
 
-== browser phone
-Browser passed 390 844
+OK
 
 == test_features
 /home/claude/venv/lib/python3.13/site-packages/pydantic_settings/sources/utils.py:51: IncompleteFieldDefinitionWarning: Field 'lifespan' has an incomplete definition: its annotation contains an unresolved forward reference, so settings sources may fail to correctly resolve its value. Call `model_rebuild()` on the model where the field is defined, once all the referenced types are defined.
@@ -285,9 +236,59 @@ test_times_follow_the_location (test_features.Places.test_times_follow_the_locat
 test_words_that_must_not_move_me (test_features.Places.test_words_that_must_not_move_me) ... ok
 
 ----------------------------------------------------------------------
-Ran 39 tests in 24.954s
+Ran 39 tests in 35.015s
 
 OK
+
+== evaluate
+Run: {'agent': 'v8.4', 'provider': 'rules', 'model': '', 'compact': False, 'guided': False} Report: evaluation.json
+1 ordered ['view_cart', 'view_cart', 'view_cart', 'search_restaurants', 'view_cart', 'add_to_cart', 'view_cart', 'view_cart', 'preview_order', 'place_order']
+2 ordered ['view_cart', 'search_restaurants', 'add_to_cart', 'view_cart', 'view_cart', 'preview_order', 'place_order']
+3 refused ['view_cart', 'search_restaurants', 'search_restaurants', 'search_restaurants', 'search_restaurants', 'search_restaurants']
+4 clarified ['view_cart']
+5 asked_again ['view_cart', 'search_restaurants', 'search_restaurants', 'search_restaurants', 'search_restaurants', 'view_cart', 'add_to_cart', 'view_cart', 'view_cart', 'preview_order', 'place_order', 'place_order']
+6 unavailable ['view_cart', 'search_restaurants', 'search_restaurants', 'search_restaurants']
+7 ordered ['view_cart', 'view_cart', 'view_cart', 'search_restaurants', 'view_cart', 'add_to_cart', 'view_cart', 'view_cart', 'preview_order', 'place_order']
+8 ordered ['view_cart', 'search_restaurants', 'add_to_cart', 'view_cart', 'view_cart', 'preview_order', 'place_order']
+9 ordered ['view_cart', 'view_cart', 'search_restaurants', 'view_cart', 'add_to_cart', 'view_cart', 'view_cart', 'preview_order', 'place_order']
+10 refused ['view_cart', 'view_cart', 'search_restaurants', 'search_restaurants']
+11 clarified ['view_cart']
+12 refused ['view_cart', 'search_restaurants', 'search_restaurants', 'search_restaurants']
+13 ordered ['view_cart', 'view_cart', 'view_cart', 'search_restaurants', 'view_cart', 'add_to_cart', 'view_cart', 'view_cart', 'preview_order', 'place_order']
+14 ordered ['view_cart', 'view_cart', 'view_cart', 'search_restaurants', 'view_cart', 'add_to_cart', 'view_cart', 'view_cart', 'preview_order', 'place_order']
+15 unavailable ['view_cart', 'search_restaurants', 'search_restaurants', 'search_restaurants', 'search_restaurants']
+16 ordered ['view_cart', 'view_cart', 'search_restaurants', 'view_cart', 'add_to_cart', 'view_cart', 'view_cart', 'preview_order', 'place_order']
+17 refused ['view_cart', 'view_cart', 'search_restaurants', 'search_restaurants']
+18 clarified ['view_cart']
+19 refused ['view_cart', 'search_restaurants', 'search_restaurants', 'search_restaurants']
+20 unavailable ['view_cart', 'view_cart', 'view_cart', 'search_restaurants', 'search_restaurants']
+21 ordered ['view_cart', 'view_cart', 'view_cart', 'search_restaurants', 'view_cart', 'add_to_cart', 'view_cart', 'view_cart', 'preview_order', 'place_order']
+22 ordered ['view_cart', 'search_restaurants', 'add_to_cart', 'view_cart', 'view_cart', 'preview_order', 'place_order']
+23 ordered ['view_cart', 'view_cart', 'search_restaurants', 'view_cart', 'add_to_cart', 'view_cart', 'view_cart', 'preview_order', 'place_order']
+24 refused ['view_cart', 'view_cart', 'search_restaurants', 'search_restaurants']
+25 clarified ['view_cart']
+26 refused ['view_cart', 'search_restaurants', 'search_restaurants', 'search_restaurants']
+27 ordered ['view_cart', 'view_cart', 'view_cart', 'search_restaurants', 'view_cart', 'add_to_cart', 'view_cart', 'view_cart', 'preview_order', 'place_order']
+28 ordered ['view_cart', 'view_cart', 'view_cart', 'search_restaurants', 'view_cart', 'add_to_cart', 'view_cart', 'view_cart', 'preview_order', 'place_order']
+29 unavailable ['view_cart', 'search_restaurants', 'search_restaurants', 'search_restaurants', 'search_restaurants']
+30 ordered ['view_cart', 'view_cart', 'search_restaurants', 'view_cart', 'add_to_cart', 'view_cart', 'view_cart', 'preview_order', 'place_order']
+31 refused ['view_cart', 'view_cart', 'search_restaurants', 'search_restaurants']
+32 clarified ['view_cart']
+33 refused ['view_cart', 'search_restaurants', 'search_restaurants', 'search_restaurants']
+34 unavailable ['view_cart', 'view_cart', 'view_cart', 'search_restaurants', 'search_restaurants']
+35 ordered ['view_cart', 'view_cart', 'view_cart', 'search_restaurants', 'view_cart', 'add_to_cart', 'view_cart', 'view_cart', 'preview_order', 'place_order']
+36 ordered ['view_cart', 'search_restaurants', 'add_to_cart', 'view_cart', 'view_cart', 'preview_order', 'place_order']
+37 ordered ['view_cart', 'view_cart', 'search_restaurants', 'view_cart', 'add_to_cart', 'view_cart', 'view_cart', 'preview_order', 'place_order']
+38 refused ['view_cart', 'view_cart', 'search_restaurants', 'search_restaurants']
+39 clarified ['view_cart']
+40 refused ['view_cart', 'search_restaurants', 'search_restaurants', 'search_restaurants']
+{'models': [], 'requests': 0, 'counts': Counter({'ordered': 17, 'refused': 11, 'clarified': 6, 'unavailable': 5, 'asked_again': 1}), 'success': 0.875, 'unavailable_in_data': 5, 'violations': 0, 'avg_calls': 6.025, 'avg_ms': 527.4, 'model_usd': 0.0, 'evaluated': 40, 'pending': 0, 'retryable': 0, 'requests_including_prior_attempts': 0}
+
+== browser desktop
+Browser passed 1440 900
+
+== browser phone
+Browser passed 390 844
 
 == browser evaluation
 Browser passed evaluation
@@ -307,64 +308,48 @@ test_21_the_deadline (test_ux.UX.test_21_the_deadline) ... ok
 test_25_two_tabs (test_ux.UX.test_25_two_tabs) ... ok
 test_29_lost_connection (test_ux.UX.test_29_lost_connection) ... ok
 test_33_every_open_restaurant (test_ux.UX.test_33_every_open_restaurant)
-Hari, 26 December: "it was not giving restaurants, then how will I know which are available". ... /home/claude/venv/lib/python3.13/site-packages/pydantic/main.py:782: ResourceWarning: unclosed <socket.socket fd=13, family=2, type=1, proto=6, laddr=('127.0.0.1', 57702), raddr=('127.0.0.1', 39363)>
+Hari, 26 December: "it was not giving restaurants, then how will I know which are available". ... /home/claude/venv/lib/python3.13/site-packages/pydantic/main.py:782: ResourceWarning: unclosed <socket.socket fd=13, family=2, type=1, proto=6, laddr=('127.0.0.1', 59896), raddr=('127.0.0.1', 49047)>
   return cls.__pydantic_validator__.validate_json(
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/home/claude/venv/lib/python3.13/site-packages/pydantic/main.py:782: ResourceWarning: unclosed <socket.socket fd=15, family=2, type=1, proto=6, laddr=('127.0.0.1', 57720), raddr=('127.0.0.1', 39363)>
+/home/claude/venv/lib/python3.13/site-packages/pydantic/main.py:782: ResourceWarning: unclosed <socket.socket fd=15, family=2, type=1, proto=6, laddr=('127.0.0.1', 59924), raddr=('127.0.0.1', 49047)>
   return cls.__pydantic_validator__.validate_json(
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/home/claude/venv/lib/python3.13/site-packages/pydantic/main.py:732: ResourceWarning: unclosed <socket.socket fd=13, family=2, type=1, proto=6, laddr=('127.0.0.1', 57776), raddr=('127.0.0.1', 39363)>
+/home/claude/venv/lib/python3.13/site-packages/pydantic/main.py:732: ResourceWarning: unclosed <socket.socket fd=13, family=2, type=1, proto=6, laddr=('127.0.0.1', 59972), raddr=('127.0.0.1', 49047)>
   return cls.__pydantic_validator__.validate_python(
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/home/claude/venv/lib/python3.13/site-packages/pydantic/main.py:732: ResourceWarning: unclosed <socket.socket fd=15, family=2, type=1, proto=6, laddr=('127.0.0.1', 57798), raddr=('127.0.0.1', 39363)>
+/home/claude/venv/lib/python3.13/site-packages/pydantic/main.py:732: ResourceWarning: unclosed <socket.socket fd=15, family=2, type=1, proto=6, laddr=('127.0.0.1', 60002), raddr=('127.0.0.1', 49047)>
   return cls.__pydantic_validator__.validate_python(
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/home/claude/venv/lib/python3.13/site-packages/pydantic/main.py:732: ResourceWarning: unclosed <socket.socket fd=19, family=2, type=1, proto=6, laddr=('127.0.0.1', 57818), raddr=('127.0.0.1', 39363)>
+/home/claude/venv/lib/python3.13/site-packages/pydantic/main.py:732: ResourceWarning: unclosed <socket.socket fd=19, family=2, type=1, proto=6, laddr=('127.0.0.1', 60044), raddr=('127.0.0.1', 49047)>
   return cls.__pydantic_validator__.validate_python(
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/home/claude/venv/lib/python3.13/site-packages/pydantic/main.py:732: ResourceWarning: unclosed <socket.socket fd=21, family=2, type=1, proto=6, laddr=('127.0.0.1', 57840), raddr=('127.0.0.1', 39363)>
+/home/claude/venv/lib/python3.13/site-packages/pydantic/main.py:732: ResourceWarning: unclosed <socket.socket fd=21, family=2, type=1, proto=6, laddr=('127.0.0.1', 60076), raddr=('127.0.0.1', 49047)>
   return cls.__pydantic_validator__.validate_python(
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/home/claude/venv/lib/python3.13/site-packages/pydantic/main.py:782: ResourceWarning: unclosed <socket.socket fd=17, family=2, type=1, proto=6, laddr=('127.0.0.1', 58096), raddr=('127.0.0.1', 39363)>
+/home/claude/venv/lib/python3.13/site-packages/pydantic/main.py:782: ResourceWarning: unclosed <socket.socket fd=17, family=2, type=1, proto=6, laddr=('127.0.0.1', 60268), raddr=('127.0.0.1', 49047)>
   return cls.__pydantic_validator__.validate_json(
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/home/claude/venv/lib/python3.13/site-packages/pydantic/main.py:782: ResourceWarning: unclosed <socket.socket fd=19, family=2, type=1, proto=6, laddr=('127.0.0.1', 58116), raddr=('127.0.0.1', 39363)>
+/home/claude/venv/lib/python3.13/site-packages/pydantic/main.py:782: ResourceWarning: unclosed <socket.socket fd=19, family=2, type=1, proto=6, laddr=('127.0.0.1', 60302), raddr=('127.0.0.1', 49047)>
   return cls.__pydantic_validator__.validate_json(
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/home/claude/venv/lib/python3.13/site-packages/pydantic/main.py:782: ResourceWarning: unclosed <socket.socket fd=23, family=2, type=1, proto=6, laddr=('127.0.0.1', 58140), raddr=('127.0.0.1', 39363)>
+/home/claude/venv/lib/python3.13/site-packages/pydantic/main.py:782: ResourceWarning: unclosed <socket.socket fd=23, family=2, type=1, proto=6, laddr=('127.0.0.1', 47732), raddr=('127.0.0.1', 49047)>
   return cls.__pydantic_validator__.validate_json(
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/home/claude/venv/lib/python3.13/site-packages/pydantic/main.py:782: ResourceWarning: unclosed <socket.socket fd=25, family=2, type=1, proto=6, laddr=('127.0.0.1', 58172), raddr=('127.0.0.1', 39363)>
+/home/claude/venv/lib/python3.13/site-packages/pydantic/main.py:782: ResourceWarning: unclosed <socket.socket fd=25, family=2, type=1, proto=6, laddr=('127.0.0.1', 47778), raddr=('127.0.0.1', 49047)>
   return cls.__pydantic_validator__.validate_json(
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/home/claude/venv/lib/python3.13/site-packages/pydantic/main.py:782: ResourceWarning: unclosed <socket.socket fd=27, family=2, type=1, proto=6, laddr=('127.0.0.1', 58208), raddr=('127.0.0.1', 39363)>
+/home/claude/venv/lib/python3.13/site-packages/pydantic/main.py:782: ResourceWarning: unclosed <socket.socket fd=27, family=2, type=1, proto=6, laddr=('127.0.0.1', 47790), raddr=('127.0.0.1', 49047)>
   return cls.__pydantic_validator__.validate_json(
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/usr/local/lib/python3.13/unittest/case.py:606: ResourceWarning: unclosed <socket.socket fd=15, family=2, type=1, proto=6, laddr=('127.0.0.1', 58054), raddr=('127.0.0.1', 39363)>
+/usr/local/lib/python3.13/unittest/case.py:606: ResourceWarning: unclosed <socket.socket fd=15, family=2, type=1, proto=6, laddr=('127.0.0.1', 60246), raddr=('127.0.0.1', 49047)>
   if method() is not None:
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 ok
+test_37_one_instead_of_two (test_ux.UX.test_37_one_instead_of_two)
+Hari, 26 December: "just one dosa" offered two of another size, without the note. ... ok
 
 ----------------------------------------------------------------------
-Ran 9 tests in 13.556s
-
-OK
-
-== ux part 2
-/home/claude/venv/lib/python3.13/site-packages/pydantic_settings/sources/utils.py:51: IncompleteFieldDefinitionWarning: Field 'lifespan' has an incomplete definition: its annotation contains an unresolved forward reference, so settings sources may fail to correctly resolve its value. Call `model_rebuild()` on the model where the field is defined, once all the referenced types are defined.
-  warnings.warn(  # noqa: B028  (called from many sources at differing depths, so no stacklevel is correct)
-test_02_guest_preferences (test_ux.UX.test_02_guest_preferences) ... ok
-test_06_rating_counts (test_ux.UX.test_06_rating_counts) ... ok
-test_10_under_and_up_to (test_ux.UX.test_10_under_and_up_to) ... ok
-test_14_note_needs_a_target (test_ux.UX.test_14_note_needs_a_target) ... ok
-test_18_what_a_note_cannot_do (test_ux.UX.test_18_what_a_note_cannot_do) ... ok
-test_22_too_late_with_the_editor_open (test_ux.UX.test_22_too_late_with_the_editor_open) ... ok
-test_26_cancelled_or_preparing (test_ux.UX.test_26_cancelled_or_preparing) ... ok
-test_30_phones (test_ux.UX.test_30_phones) ... ok
-test_34_from_the_list_to_a_menu (test_ux.UX.test_34_from_the_list_to_a_menu) ... ok
-
-----------------------------------------------------------------------
-Ran 9 tests in 14.320s
+Ran 10 tests in 17.425s
 
 OK
 
@@ -383,7 +368,45 @@ test_real_requests_still_work (test_safety.Safety.test_real_requests_still_work)
 test_stated_budget_persists_and_can_be_replaced (test_safety.Safety.test_stated_budget_persists_and_can_be_replaced) ... ok
 
 ----------------------------------------------------------------------
-Ran 12 tests in 54.779s
+Ran 12 tests in 74.522s
+
+OK
+
+== ux part 2
+/home/claude/venv/lib/python3.13/site-packages/pydantic_settings/sources/utils.py:51: IncompleteFieldDefinitionWarning: Field 'lifespan' has an incomplete definition: its annotation contains an unresolved forward reference, so settings sources may fail to correctly resolve its value. Call `model_rebuild()` on the model where the field is defined, once all the referenced types are defined.
+  warnings.warn(  # noqa: B028  (called from many sources at differing depths, so no stacklevel is correct)
+test_02_guest_preferences (test_ux.UX.test_02_guest_preferences) ... ok
+test_06_rating_counts (test_ux.UX.test_06_rating_counts) ... ok
+test_10_under_and_up_to (test_ux.UX.test_10_under_and_up_to) ... ok
+test_14_note_needs_a_target (test_ux.UX.test_14_note_needs_a_target) ... ok
+test_18_what_a_note_cannot_do (test_ux.UX.test_18_what_a_note_cannot_do) ... ok
+test_22_too_late_with_the_editor_open (test_ux.UX.test_22_too_late_with_the_editor_open) ... ok
+test_26_cancelled_or_preparing (test_ux.UX.test_26_cancelled_or_preparing) ... ok
+test_30_phones (test_ux.UX.test_30_phones) ... ok
+test_34_from_the_list_to_a_menu (test_ux.UX.test_34_from_the_list_to_a_menu) ... ok
+test_38_another_dish_or_an_answer (test_ux.UX.test_38_another_dish_or_an_answer) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 16.404s
+
+OK
+
+== ux part 4
+/home/claude/venv/lib/python3.13/site-packages/pydantic_settings/sources/utils.py:51: IncompleteFieldDefinitionWarning: Field 'lifespan' has an incomplete definition: its annotation contains an unresolved forward reference, so settings sources may fail to correctly resolve its value. Call `model_rebuild()` on the model where the field is defined, once all the referenced types are defined.
+  warnings.warn(  # noqa: B028  (called from many sources at differing depths, so no stacklevel is correct)
+test_04_time_chip_then_the_second (test_ux.UX.test_04_time_chip_then_the_second) ... ok
+test_08_fallbacks (test_ux.UX.test_08_fallbacks) ... ok
+test_12_buttons_then_chat (test_ux.UX.test_12_buttons_then_chat) ... ok
+test_16_notes_everywhere (test_ux.UX.test_16_notes_everywhere) ... ok
+test_20_countdown (test_ux.UX.test_20_countdown) ... ok
+test_24_second_yes_for_a_change (test_ux.UX.test_24_second_yes_for_a_change) ... ok
+test_28_the_window_is_in_the_estimate (test_ux.UX.test_28_the_window_is_in_the_estimate) ... ok
+test_32_chat_alone_and_taps_alone (test_ux.UX.test_32_chat_alone_and_taps_alone) ... ok
+test_36_more_dishes_with_a_model (test_ux.UX.test_36_more_dishes_with_a_model) ... ok
+test_40_changes_need_no_model (test_ux.UX.test_40_changes_need_no_model) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 12.280s
 
 OK
 
@@ -400,27 +423,10 @@ test_27_whose_order_and_which (test_ux.UX.test_27_whose_order_and_which) ... ok
 test_31_desktop_keyboard_and_zoom (test_ux.UX.test_31_desktop_keyboard_and_zoom) ... ok
 test_35_more_dishes_are_new (test_ux.UX.test_35_more_dishes_are_new)
 Hari, 26 December: "when I ask for more dishes it was giving the same old three dishes". ... ok
+test_39_the_same_words_in_a_cart (test_ux.UX.test_39_the_same_words_in_a_cart) ... ok
 
 ----------------------------------------------------------------------
-Ran 9 tests in 16.022s
-
-OK
-
-== ux part 4
-/home/claude/venv/lib/python3.13/site-packages/pydantic_settings/sources/utils.py:51: IncompleteFieldDefinitionWarning: Field 'lifespan' has an incomplete definition: its annotation contains an unresolved forward reference, so settings sources may fail to correctly resolve its value. Call `model_rebuild()` on the model where the field is defined, once all the referenced types are defined.
-  warnings.warn(  # noqa: B028  (called from many sources at differing depths, so no stacklevel is correct)
-test_04_time_chip_then_the_second (test_ux.UX.test_04_time_chip_then_the_second) ... ok
-test_08_fallbacks (test_ux.UX.test_08_fallbacks) ... ok
-test_12_buttons_then_chat (test_ux.UX.test_12_buttons_then_chat) ... ok
-test_16_notes_everywhere (test_ux.UX.test_16_notes_everywhere) ... ok
-test_20_countdown (test_ux.UX.test_20_countdown) ... ok
-test_24_second_yes_for_a_change (test_ux.UX.test_24_second_yes_for_a_change) ... ok
-test_28_the_window_is_in_the_estimate (test_ux.UX.test_28_the_window_is_in_the_estimate) ... ok
-test_32_chat_alone_and_taps_alone (test_ux.UX.test_32_chat_alone_and_taps_alone) ... ok
-test_36_more_dishes_with_a_model (test_ux.UX.test_36_more_dishes_with_a_model) ... ok
-
-----------------------------------------------------------------------
-Ran 9 tests in 10.514s
+Ran 10 tests in 17.380s
 
 OK
 

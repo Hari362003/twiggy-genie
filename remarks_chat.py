@@ -99,7 +99,7 @@ def aim(who):
         return words, m[1], False
     if some:
         return words, "one", True
-    return words, "it" if re.search(r"\b(?:it|this|that|mine|them|these|the (?:dish|food|order))\b", who) else "", False
+    return words, "it" if re.search(r"\b(?:it|this|that|mine|them|these|(?:the|my) (?:placed )?(?:dish|food|order))\b", who) else "", False
 
 
 def read(text):

@@ -430,7 +430,7 @@ async def fees(talk, t, m):
     return Reply(text="This demo adds no delivery fee, tax or packing charge. The total is the price of the dishes.")
 
 
-@on(r"\b(?:add|with|want|need|get|some|any)?\s*(?:extra|additional|more|double) (cheese|chutney|coconut chutney|sambar|sauce|butter|ghee|onions?|masala|gravy|spice|chilli|salt|toppings?)\b|\b(?:make it|make that)? ?extra (spicy|hot|crispy)\b|\bno (coriander|cilantro|curry leaves|salt|sugar)\b")
+@on(r"\b(?:add|with|want|need|get|some|any)?\s*(?:extra|additional|more|double) (cheese|chutney|coconut chutney|sambar|sauce|butter|ghee|onions?|masala|gravy|spice|chilli|salt|toppings?)\b(?! (?:dosas?|vadas?|rice|masala|roast|paneer))|\b(?:make it|make that)? ?extra (spicy|hot|crispy)\b|\bno (coriander|cilantro|curry leaves|salt|sugar)\b")
 async def custom(talk, t, m):
     if nlu.NEGATED.search(t) or re.match(r"(?:is|are|was|does|how|why)\b", t):
         return None

@@ -1,4 +1,4 @@
-"""UX-01 to UX-32: the acceptance tests of the interface upgrade. 33 to 36 came from use.
+"""UX-01 to UX-32: the acceptance tests of the interface upgrade. 33 to 40 came from use.
 
 python test_ux.py [UX.test_20_countdown ...]
 
@@ -396,6 +396,103 @@ class UX(unittest.TestCase):
         s.say("show me more dishes")
         self.assertFalse({c["dish"]["id"] for c in s.event["cards"]} & set(first), s.msg)
         self.assertEqual(len(model.requests), asked)  # The rules page on, so the model can't repeat itself.
+
+    def ordered(self, *more):
+        """Two mild masala dosas, with other sizes at the same price: Hari's order of 26 December."""
+        sizes = {"large": ("Masala Dosa (Large)", 120, 22, "veg", 2, [], 4.8, False, "A"), "special": ("Masala Dosa (Special)", 120, 22, "veg", 2, [], 4.9, False, "A")}  # fmt: skip
+        s = self.shop(Fixture(extra=sizes))
+        s.add("md", 2)
+        self.put(s, "carts/1/note", line=s.tool("view_cart")["items"][0]["line"], text="Mild")
+        for k in more:
+            s.add(k)
+        r = s.tool("place_order", confirmation_id=s.tool("preview_order")["confirmation_id"])
+        self.assertTrue(r["ok"], r)
+        return s
+
+    def proposed(self, s):
+        """[(dish, portions, note)] of the change on screen. The order itself must be untouched."""
+        self.assertEqual(s.cart, {}, s.msg)  # A change never starts a new cart.
+        self.assertEqual(s.orders()[0]["revision"], 1)
+        change = s.event.get("change") or {}
+        return [(s.fx.keys[i["id"]], i["quantity"], i["note"]) for i in change["items"]] if change.get("confirmation_id") else None
+
+    def test_37_one_instead_of_two(self):
+        """Hari, 26 December: "just one dosa" offered two of another size, without the note."""
+        for text in (
+            "Change my placed order to just one dosa.", "Change the quantity of my placed order from two to one.",
+            "change my order to 1", "I only want one dosa in my order", "change 2 dosas to 1 dosa in my order",
+            "change my order from two dosas to one", "update my placed order to one masala dosa", "keep only one dosa in my order",
+            "set the quantity of my order to one", "one less dosa in my order", "one dosa instead of two in my placed order",
+            "reduce my placed order by one", "remove one of the dosas from my order", "swap two dosas for one dosa in my order",
+            "change my placed order to only one mild masala dosa", "my placed order should have one dosa, not two",
+            "take one dosa off my order", "modify my order: 1 masala dosa", "make it just one", "just one tasty masala dosa in my order please", "mera order ek dosa kar do",
+        ):  # fmt: skip
+            s = self.ordered()
+            s.say(text)
+            self.assertEqual(self.proposed(s), [("md", 1, "Mild")], (text, s.msg))
+            self.assertIn("₹240 → ₹120", s.msg)
+        s.say("yes")
+        o = s.orders()[0]
+        self.assertEqual([(i["quantity"], i["note"]) for i in o["items"]], [(1, "Mild")])
+        self.assertEqual((o["total"], o["revision"], len(s.orders())), (120, 2, 1))
+        for text in ("increase the dosa in my order by one", "change my placed order to 3 dosas", "one more dosa in my placed order"):
+            s = self.ordered()
+            s.say(text)
+            self.assertEqual(self.proposed(s), [("md", 3, "Mild")], (text, s.msg))
+        for text in ("don't change my order to one dosa", "how do I change my order to one dosa?"):
+            s = self.ordered()
+            s.say(text)
+            self.assertIsNone(self.proposed(s), text)
+
+    def test_38_another_dish_or_an_answer(self):
+        for text, want in {
+            "change my order to one idli": [("idli", 1, "")],
+            "change the dosa in my order to idli": [("idli", 2, "")],
+            "swap one dosa for an idli in my order": [("md", 1, "Mild"), ("idli", 1, "")],
+            "change my placed order to large": [("large", 2, "Mild")],  # Another size keeps the note.
+            "change my order to one large masala dosa": [("large", 1, "Mild")],
+            "remove one dosa and add one idli in my order": [("md", 1, "Mild"), ("idli", 1, "")],
+            "change my order to one dosa and one idli": [("md", 1, "Mild"), ("idli", 1, "")],
+        }.items():
+            s = self.ordered()
+            s.say(text)
+            self.assertCountEqual(self.proposed(s) or [], want, (text, s.msg))
+        s = self.ordered()
+        s.say("change the quantity of my placed order")
+        self.assertIn("How many", s.msg)
+        s.say("one")
+        self.assertEqual(self.proposed(s), [("md", 1, "Mild")], s.msg)
+        both = [("md", 1, "Mild"), ("idli", 1, "")]
+        for text, answer, want in (
+            ("change my placed order to just one dosa", "yes", both),
+            ("change my placed order to just one dosa", "No, only that", both[:1]),
+            ("reduce my placed order by one", "the dosa", both),
+            ("reduce my placed order by one", "the mild one", both),
+        ):
+            s = self.ordered("idli")
+            s.say(text)
+            self.assertIsNone(self.proposed(s), s.msg)
+            self.assertIn("?", s.msg)
+            s.say(answer)
+            self.assertCountEqual(self.proposed(s) or [], want, (text, answer, s.msg))
+        s = self.ordered("idli")
+        s.say("change the quantity of my placed order from two to one")  # Only the dosa is two.
+        self.assertCountEqual(self.proposed(s), both)
+
+    def test_39_the_same_words_in_a_cart(self):
+        for text in ("change my cart to just one dosa", "remove one dosa from my cart", "change two dosas to one", "change my cart from two dosas to one"):
+            s = self.shop(Fixture())
+            s.add("md", 2)
+            s.say(text)
+            self.assertEqual(s.cart, {"md": 1}, (text, s.msg))
+
+    def test_40_changes_need_no_model(self):
+        s = self.ordered()
+        model = cases.Provider([cases.wants("add_to_cart", dish_id=s.f["large"]["id"], quantity=2), {"content": ""}])
+        self.addCleanup(model.close)
+        s.say("Change my placed order to just one dosa.")
+        self.assertEqual(self.proposed(s), [("md", 1, "Mild")], s.msg)
+        self.assertEqual(len(model.requests), 0)
 
     # Checkout and notes
 

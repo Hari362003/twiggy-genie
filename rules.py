@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 
 import cards as deck
 import nlu
+import portions
 from cards import Offer
 from domain import (
     NO_CAP,
@@ -779,7 +780,16 @@ class Conversation:
         other = re.search(r"\b(?:something else|another option|different (?:one|dish)|kuch aur)\b", t)  # fmt: skip
 
         t = re.sub(r"^(?:add |get |and )?another(?: one)?$", "one more", t)
-        resize = re.search(r"\b(?:make (?:it|that|them|this|the)|change (?:it |the )?(?:quantity )?to|increase|decrease|reduce|quantity|double|(?:one|\d+|two|three) (?:more|less|extra)|ek aur|kar do|(?:\d+|two|three|four|five|six) of (?:them|it|those|these))\b", t)  # fmt: skip
+        amount, parts = portions.read(t), portions.split(t)
+        wish = portions.names(parts[1]) if parts else []
+        said = nlu.food_words(parts[0]) if parts else []
+        same = [i for i in cart.items if not i.who and wish and all(w in i.name.lower() for w in {*wish, *said})]
+        if amount and parts and not wish:  # "Change two dosas to one".
+            same = self.targets(parts[0], cart) or [i for i in cart.items if not i.who and not said]
+        if same and amount:  # "Change my cart to one dosa" names the dish that is there.
+            return await self.resize(cart, same[0], amount.of(same[0].quantity)) if len(same) == 1 else which
+        inside = amount and re.search(r"\b(?:cart|basket)\b", t) and not re.search(r"\b(?:add|put)\b", t)
+        resize = inside or re.search(r"\b(?:make (?:it|that|them|this|the|my cart)|change (?:it |the )?(?:quantity )?to|increase|decrease|reduce|quantity|double|(?:one|\d+|two|three) (?:more|less|extra)|ek aur|kar do|(?:\d+|two|three|four|five|six) of (?:them|it|those|these))\b", t)  # fmt: skip
         if resize and not relative and not (swap and nlu.food_words(t)):
             plan = extract(t)
             named = nlu.food_words(t)
@@ -791,6 +801,8 @@ class Conversation:
             old = hit[0]
             if "double" in t:
                 n = old.quantity * 2
+            elif amount and (inside or amount.was or re.search(r"\bby \S+", t)):
+                n = amount.of(old.quantity)
             elif re.search(r"\b(?:more|extra|ek aur)\b", t):
                 n = old.quantity + plan.quantity
             elif re.search(r"\b(?:less|fewer)\b", t):

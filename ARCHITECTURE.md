@@ -31,6 +31,7 @@ flowchart TD
 | remarks.py | Kitchen and delivery notes: limits, refusals and saving, for the page and the chat. |
 | amendments.py | Changes to a placed order: review, confirm, discard. The only writer of an existing order. |
 | remarks_chat.py, amend_chat.py | Read notes and order changes from a message and call the two services above. |
+| portions.py | Reads how many portions a change asks for: "from two to one", "just one", "one less". Used for carts and placed orders. |
 | commerce.py | Cart updates, checkout, cancellation, lifecycle and shared operation dispatch. A failed operation rolls back before returning an error. |
 | groups.py | Group orders: the host's controls and the only operations a friend's link allows. |
 | gateway.py | MCP schemas, descriptions and identity propagation. Gets the user from authenticated request state. |

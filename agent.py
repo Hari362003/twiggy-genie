@@ -196,6 +196,8 @@ async def picked(ask, talk):
         return await remarks_chat.answered(ask, talk)
     if ask["do"] == "which order":
         return await amend_chat.chosen(ask, talk)
+    if ask["do"] == "order change":
+        return await amend_chat.answered(ask, talk)
     if ask["do"] == "order note":
         return await amend_chat.noted(ask, talk)
 

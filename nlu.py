@@ -468,6 +468,12 @@ def commanded(command, t):
     return bool(re.fullmatch(rf"{LEAD}(?:{command}){TAIL}", last))
 
 
+def in_cart(t):
+    """ "Remove one dosa from my cart" is a change, not a wish to see the cart."""
+    verb = re.search(r"\b(?:remove|delete|drop|take out|swap|replace|change|make|set|update|increase|decrease|reduce|double|keep|only|just|more|less|fewer|cut|edit|want|need|instead of|kar do|karo|should|bring|lower|raise|modify|bump|off|extra)\b", t)
+    return bool(verb and (food_words(t) or re.search(rf"\b(?:\d+|{'|'.join(_UNITS.keys() - {'a'})}|double|it)\b", re.sub(r"\bcart \d+", " ", t))))
+
+
 def intent(text):
     """Commands that need no food parsing. Returns None for everything else."""
     t = re.sub(r"\s+", " ", clean(text)).rstrip(".! ")
@@ -492,7 +498,7 @@ def intent(text):
         return "clear"
     if full(r"(?:please\s*)?(?:preview|checkout|check out|(?:review|check) (?:my |the |this )?order(?: now)?|bill)(?: please)?", t):  # fmt: skip
         return "preview"
-    if re.search(r"\b(?:cart|basket)\b", t) and not re.search(r"\b(?:add|put)\b", t):
+    if re.search(r"\b(?:cart|basket)\b", t) and not re.search(r"\b(?:add|put)\b", t) and not in_cart(t):
         return "cart"
     if re.match(r"what (?:have i|did i) (?:selected?|added?|pick(?:ed)?|chosen?|choose|put in)\b", t):
         return "cart"
@@ -971,6 +977,9 @@ def cart_named(text):
     """(number, "new" or None, rest) for "add idli to cart 2" or "start a new cart"."""
     if m := CART_NEW.search(text):
         return "new", tidy(text[: m.start()] + " " + text[m.end() :])
+    whole = re.search(r"\bmake (?:my|the) cart (?:\d+|[a-z]+) ([a-z]+)", text, re.I)
+    if whole and singular(whole[1].lower()) in VOCAB:
+        return None, text  # "Make my cart 3 dosas" is about dosas and not about cart 3.
     if m := CART_N.search(text):
         word = (m[1] or m[2]).lower()
         n = int(word) if word.isdecimal() else ORDINAL.get(word) or NUMBERS[word]
