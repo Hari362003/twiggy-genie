@@ -13,6 +13,7 @@ from unittest.mock import patch
 import httpx
 
 import commerce
+import demo
 import store
 from domain import Profile, allowed, dishes, restaurants, travel
 
@@ -95,6 +96,19 @@ class System(unittest.TestCase):
         self.assertEqual(c.get("/api/profile").json()["diet"], "jain")
         c.post("/api/logout")
         self.assertEqual(c.get("/api/profile").status_code, 401)
+
+    def test_demo_logins(self):
+        """The logins printed in the README work and keep their diet and allergies."""
+        readme = Path("README.md").read_text(encoding="utf8")
+        self.assertIn(demo.PASSWORD, readme)
+        for email, profile in demo.LOGINS.items():
+            self.assertIn(email, readme)
+            with closing(client()) as c:
+                login = c.post("/api/login", json={"email": email, "password": demo.PASSWORD})
+                c.headers["Authorization"] = "Bearer " + login.json()["token"]
+                saved = c.get("/api/profile").json()
+            self.assertEqual(saved["diet"], profile["diet"])
+            self.assertEqual(saved["allergens"], profile.get("allergens", []))
 
     def test_isolation(self):
         self.add()
